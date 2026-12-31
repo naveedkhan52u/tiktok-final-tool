@@ -293,12 +293,13 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Order/Adjustment ID</th><th>Product Name</th><th>Subtotal before discounts</th><th>Total Fees</th></tr>
+              <tr><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Subtotal before discounts</th><th>Total Fees</th></tr>
               <tr class="filter-row">
                 <th><input class="column-filter settled-column-filter" data-filter="0" type="search" placeholder="Search ID" aria-label="Filter Order or Adjustment ID"></th>
-                <th><input class="column-filter settled-column-filter" data-filter="1" type="search" placeholder="Search Product" aria-label="Filter Product Name"></th>
-                <th><input class="column-filter settled-column-filter" data-filter="2" type="search" placeholder="Search Subtotal" aria-label="Filter Subtotal before discounts"></th>
-                <th><input class="column-filter settled-column-filter" data-filter="3" type="search" placeholder="Search Fees" aria-label="Filter Total Fees"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="1" type="search" placeholder="Search Product ID" aria-label="Filter Product ID"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="2" type="search" placeholder="Search Product" aria-label="Filter Product Name"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="3" type="search" placeholder="Search Subtotal" aria-label="Filter Subtotal before discounts"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="4" type="search" placeholder="Search Fees" aria-label="Filter Total Fees"></th>
               </tr>
             </thead>
             <tbody id="with-settled-table-body"></tbody>
@@ -496,23 +497,34 @@
       return [...new Set([normalized, digits].filter(Boolean))];
     }
 
-    function getProductNamesForOrder(orderId) {
+    function getMatchedOrderRows(orderId) {
       const targetCandidates = orderIdCandidates(orderId);
-      if (!targetCandidates.length) return "Product not found";
-      const matches = allExtractedRows.filter(row => {
+      if (!targetCandidates.length) return [];
+      return allExtractedRows.filter(row => {
         const sourceCandidates = orderIdCandidates(row.orderId);
         return sourceCandidates.some(candidate => targetCandidates.includes(candidate));
       });
-      const names = [...new Set(matches
+    }
+
+    function getProductNamesForOrder(orderId) {
+      const names = [...new Set(getMatchedOrderRows(orderId)
         .map(row => String(row.productName ?? "").trim())
         .filter(Boolean))];
       return names.length ? names.join(" | ") : "Product not found";
+    }
+
+    function getProductIdsForOrder(orderId) {
+      const ids = [...new Set(getMatchedOrderRows(orderId)
+        .map(row => String(row.skuId ?? "").trim())
+        .filter(Boolean))];
+      return ids.length ? ids.join(" | ") : "Product ID not found";
     }
 
     function refreshSettledProductNames() {
       if (!allSettledRows.length) return;
       allSettledRows = allSettledRows.map(row => ({
         ...row,
+        productId: getProductIdsForOrder(row.adjustmentId),
         productName: getProductNamesForOrder(row.adjustmentId)
       }));
       applySettledFilters();
@@ -532,7 +544,7 @@
       body.replaceChildren();
       allSettledRows.forEach(row => {
         const tr = document.createElement("tr");
-        const values = [row.adjustmentId, row.productName, row.subtotal, row.totalFees];
+        const values = [row.adjustmentId, row.productId, row.productName, row.subtotal, row.totalFees];
         const labels = ["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
@@ -583,7 +595,7 @@
       });
       filtered.forEach(row => {
         const tr = document.createElement("tr");
-        const values = [row.adjustmentId, row.productName, row.subtotal, row.totalFees];
+        const values = [row.adjustmentId, row.productId, row.productName, row.subtotal, row.totalFees];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
           const td = document.createElement("td");
@@ -597,8 +609,8 @@
           copy.type = "button";
           copy.className = "copy-cell";
           copy.textContent = "⧉";
-          copy.title = "Copy " + (["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"][index]);
-          copy.setAttribute("aria-label", "Copy " + (["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"][index]));
+          copy.title = "Copy " + (["Order/Adjustment ID", "Product ID", "Product Name", "Subtotal before discounts", "Total Fees"][index]);
+          copy.setAttribute("aria-label", "Copy " + (["Order/Adjustment ID", "Product ID", "Product Name", "Subtotal before discounts", "Total Fees"][index]));
           copy.addEventListener("click", async () => {
             try {
               await navigator.clipboard.writeText(fullText);

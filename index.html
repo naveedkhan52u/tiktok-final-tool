@@ -142,6 +142,9 @@
     .data-table thead .filter-row th { top:37px; z-index:3; padding:6px; background:#eef2ff; }
     .column-filter { width:100%; min-width:90px; padding:7px 8px; border:1px solid #c7cde0; border-radius:6px; background:#fff; color:#172033; font:inherit; font-size:11px; outline:none; }
     .column-filter:focus { border-color:#667eea; box-shadow:0 0 0 2px rgba(102,126,234,.12); }
+    .filter-control { display:flex; flex-direction:column; gap:5px; min-width:0; }
+    .filter-clear { align-self:flex-start; border:1px solid #d0d5dd; border-radius:5px; padding:4px 8px; background:#fff; color:#344054; font-size:10px; cursor:pointer; }
+    .filter-clear:hover { background:#f2f4f7; }
     .data-table { width:100%; border-collapse:collapse; min-width:760px; font-size:12px; }
     .data-table th, .data-table td { border:1px solid #cfd5df; padding:9px 8px; vertical-align:middle; }
     .data-table th { background:#172033; color:#fff; text-align:left; white-space:nowrap; }
@@ -450,6 +453,42 @@
       refreshSettledProductNames();
     }
 
+    function installFilterClearButtons() {
+      document.querySelectorAll(".column-filter, .settled-column-filter, .master-filters input").forEach(input => {
+        if (input.dataset.clearButtonAdded) return;
+        input.dataset.clearButtonAdded = "true";
+        const wrap = document.createElement("div");
+        wrap.className = "filter-control";
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "filter-clear";
+        clear.textContent = "Remove filter";
+        clear.addEventListener("click", () => {
+          input.value = "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        wrap.appendChild(clear);
+      });
+    }
+
+    function parseMoney(value) {
+      const cleaned = String(value ?? "").replace(/,/g, "").replace(/[^0-9.()\-]/g, "");
+      if (!cleaned) return 0;
+      const negativeByBrackets = cleaned.startsWith("(") && cleaned.endsWith(")");
+      const number = Number(cleaned.replace(/[()]/g, ""));
+      if (!Number.isFinite(number)) return 0;
+      return negativeByBrackets ? -Math.abs(number) : number;
+    }
+
+    function updateSummaryCards() {
+      const subtotal = allSettledRows.reduce((sum, row) => sum + parseMoney(row.subtotal), 0);
+      const fees = allSettledRows.reduce((sum, row) => sum + parseMoney(row.totalFees), 0);
+      document.getElementById("total-order-amount").textContent = "RM " + subtotal.toFixed(2);
+      document.getElementById("total-commission").textContent = "RM " + fees.toFixed(2);
+    }
+
     function applyColumnFilters() {
       const body = document.getElementById("without-settled-table-body");
       body.replaceChildren();
@@ -638,6 +677,7 @@
         body.appendChild(tr);
       });
       document.getElementById("complete-live-record-count").textContent = filteredRows.length + " records";
+      updateSummaryCards();
       const uniqueOrders = new Set(allSettledRows.map(row => String(row.adjustmentId ?? "").trim()).filter(Boolean));
       document.getElementById("total-orders").textContent = String(uniqueOrders.size);
       panel.hidden = allSettledRows.length === 0;
@@ -776,6 +816,7 @@
     }
 
     document.querySelectorAll(".column-filter").forEach(input => input.addEventListener("input", applyColumnFilters));
+    installFilterClearButtons();
 
     document.getElementById("without-settled-file").addEventListener("change", event => {
       const file = event.target.files && event.target.files[0];

@@ -171,6 +171,13 @@
       .card-label { font-size: 11px; }
       .section-heading { margin-top: 27px; }
     }
+  
+    .table-dropdown { margin-top:14px; border:1px solid #d7dce5; border-radius:12px; background:#fff; overflow:hidden; }
+    .table-dropdown > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 16px; cursor:pointer; list-style:none; font-weight:600; color:#010101; background:#f5f7fb; }
+    .table-dropdown > summary::-webkit-details-marker { display:none; }
+    .table-dropdown > summary::after { content:"＋"; font-size:16px; margin-left:auto; }
+    .table-dropdown[open] > summary::after { content:"−"; }
+    .table-dropdown .table-panel { margin:0; border:0; border-top:1px solid #e3e7ef; border-radius:0; }
   </style>
 </head>
 <body>
@@ -259,11 +266,9 @@
           <div class="upload-progress" id="with-settled-progress" hidden><div class="progress-track"><div class="progress-fill" id="with-settled-progress-fill"></div></div><div class="progress-caption"><span id="with-settled-progress-label">Preparing file…</span><span id="with-settled-progress-percent">0%</span></div></div>
         </article>
       </div>
-      <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
-        <div class="table-title-row">
-          <h2>Live Preview of Extracted Order Data</h2>
-          <span class="table-meta" id="without-settled-count"></span>
-        </div>
+      <details class="table-dropdown" id="without-settled-dropdown">
+        <summary>Table of without Settled Amount <span class="table-meta" id="without-settled-count"></span></summary>
+        <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -280,12 +285,11 @@
             <tbody id="without-settled-table-body"></tbody>
           </table>
         </div>
-      </section>
-      <section class="table-panel" id="with-settled-results" hidden aria-live="polite">
-        <div class="table-title-row">
-          <h2>Live Preview of Extracted Settled Amount Data</h2>
-          <span class="table-meta" id="with-settled-count"></span>
-        </div>
+        </section>
+      </details>
+      <details class="table-dropdown" id="with-settled-dropdown">
+        <summary>Table of Including settled amount <span class="table-meta" id="with-settled-count"></span></summary>
+        <section class="table-panel" id="with-settled-results" hidden aria-live="polite">
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -300,7 +304,8 @@
             <tbody id="with-settled-table-body"></tbody>
           </table>
         </div>
-      </section>
+        </section>
+      </details>
     </section>
 
     <section class="workspace" aria-label="Tool setup">

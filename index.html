@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101828">
   <title>TikTok Shop Analytics | Dashboard</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -548,56 +548,123 @@
     }
 
     function downloadMasterWorkbook() {
+      if (!window.XLSX) {
+        alert("Excel export library is not available. Please refresh the page and try again.");
+        return;
+      }
+
       const headers = ["Order Created Date","Order/Adjustment ID","Product ID","Product Name","Quantity","Subtotal before discounts","Total Fees","Products Revenue","Purchased Price","Profit","Loss"];
       const cards = [
-        {label:"Total Orders",value:document.getElementById("total-orders")?.textContent || "0",color:"#2563eb"},
-        {label:"Total Order Amount",value:document.getElementById("total-order-amount")?.textContent || "RM 0.00",color:"#0f9d8a"},
-        {label:"Total Commission",value:document.getElementById("total-commission")?.textContent || "RM 0.00",color:"#ea7b24"},
-        {label:"Profit",value:document.getElementById("profit")?.textContent || "RM 0.00",color:"#16865d"},
-        {label:"Loss",value:document.getElementById("loss")?.textContent || "RM 0.00",color:"#d9485f"},
-        {label:"Ads Budget",value:document.getElementById("ads-budget")?.textContent || "RM 0.00",color:"#4657bd"},
-        {label:"Total Revenue",value:document.getElementById("total-revenue")?.textContent || "RM 0.00",color:"#7546c8"}
+        {label:"Total Orders",color:"2563EB",value:document.getElementById("total-orders")?.textContent || "0"},
+        {label:"Total Order Amount",color:"0F9D8A",value:document.getElementById("total-order-amount")?.textContent || "RM 0.00"},
+        {label:"Total Commission",color:"EA7B24",value:document.getElementById("total-commission")?.textContent || "RM 0.00"},
+        {label:"Profit",color:"16865D",formula:true},
+        {label:"Loss",color:"D9485F",formula:true},
+        {label:"Ads Budget",color:"4657BD",value:document.getElementById("ads-budget")?.textContent || "RM 0.00"},
+        {label:"Total Revenue",color:"7546C8",value:document.getElementById("total-revenue")?.textContent || "RM 0.00"}
       ];
-      const records = allSettledRows.map(row => [
-        row.createdTime ?? "", row.adjustmentId ?? "", row.productId ?? "", row.productName ?? "",
-        row.quantity ?? "", row.subtotal ?? "", row.totalFees ?? "",
-        "RM " + (parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees))).toFixed(2),
-        "0","0","0"
-      ]);
-      const esc = value => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-      const blankCell = '<td style="border:0;background:#ffffff;">&nbsp;</td>';
-      const spacerRow = (columns,height) => '<tr><td colspan="'+columns+'" height="'+height+'" style="height:'+height+'px;border:0;background:#ffffff;font-size:1px;line-height:'+height+'px;">&nbsp;</td></tr>';
-      const cardLabelCell = card => '<td width="21%" height="34" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:11pt;font-weight:bold;text-align:center;vertical-align:bottom;padding:12px 8px 5px;border:5px solid #ffffff;">'+esc(card.label)+'</td>';
-      const cardValueCell = card => '<td width="21%" height="62" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:19pt;font-weight:bold;text-align:center;vertical-align:top;padding:5px 8px 14px;border:5px solid #ffffff;">'+esc(card.value)+'</td>';
-      const leftOffset = blankCell + blankCell;
-      const cardRows = spacerRow(6,22) +
-        '<tr>'+leftOffset+cards.slice(0,4).map(cardLabelCell).join("")+'</tr>' +
-        '<tr>'+leftOffset+cards.slice(0,4).map(cardValueCell).join("")+'</tr>' +
-        '<tr>'+leftOffset+cards.slice(4).map(cardLabelCell).join("")+blankCell+'</tr>' +
-        '<tr>'+leftOffset+cards.slice(4).map(cardValueCell).join("")+blankCell+'</tr>' +
-        spacerRow(6,26) + spacerRow(6,18);
-      const dailyCost = "RM " + (Number(document.getElementById("ads-daily-cost")?.value) || 0).toFixed(2);
-      const adsDays = document.getElementById("ads-days")?.value || "0";
-      const tableHeader = headers.map(h=>'<th style="background:#172b4d;color:#ffffff;font-weight:bold;border:1px solid #aab4c4;padding:10px;text-align:center;">'+esc(h)+'</th>').join("");
-      const tableBody = records.map((row,index)=>'<tr>'+row.map(value=>'<td style="background:'+(index%2===0?'#ffffff':'#f1f5f9')+';color:#263445;border:1px solid #cbd5e1;padding:8px;mso-number-format:\\@;">'+esc(value)+'</td>').join("")+'</tr>').join("");
-      const html = '<html><head><meta charset="UTF-8"></head><body>'+
-        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;font-family:Arial,sans-serif;">'+
-        '<tr><td colspan="6" height="20" style="height:20px;border:0;background:#ffffff;">&nbsp;</td></tr>'+
-        '<tr><td colspan="6" style="border:0;background:#ffffff;padding:0 0 8px 0;"><h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:0 0 4px 0;">TikTok Shop Performance Summary</h2></td></tr>'+
-        cardRows+'</table>'+
-        '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;margin:0 0 0 0;"><tr>'+
-        '<td style="background:#e8eef9;color:#263445;font-weight:bold;border:1px solid #cbd5e1;padding:9px 12px;">Per Day Ads Cost</td>'+
-        '<td style="background:#ffffff;color:#172033;border:1px solid #cbd5e1;padding:9px 16px;">'+esc(dailyCost)+'</td>'+
-        '<td style="background:#e8eef9;color:#263445;font-weight:bold;border:1px solid #cbd5e1;padding:9px 12px;">Ads Days</td>'+
-        '<td style="background:#ffffff;color:#172033;border:1px solid #cbd5e1;padding:9px 16px;">'+esc(adsDays)+'</td></tr></table>'+
-        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr><td height="30" style="height:30px;border:0;background:#ffffff;">&nbsp;</td></tr></table>'+
-        '<h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:0 0 14px 0;padding-top:4px;">Complete Live Record Data</h2>'+
-        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:9pt;"><thead><tr>'+tableHeader+'</tr></thead><tbody>'+tableBody+'</tbody></table>'+
-        '</body></html>';
-      const blob = new Blob(['\\ufeff',html],{type:"application/vnd.ms-excel;charset=utf-8;"});
-      const url=URL.createObjectURL(blob); const link=document.createElement("a");
-      link.href=url; link.download="Complete-Live-Record-Data-and-Summary.xls";
-      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+
+      const wb = XLSX.utils.book_new();
+      const ws = {};
+      const setCell = (address, value, style, formula) => {
+        const cell = {t: typeof value === "number" ? "n" : "s", v: value ?? ""};
+        if (style) cell.s = style;
+        if (formula) { cell.f = formula; cell.t = "n"; delete cell.v; }
+        ws[address] = cell;
+      };
+      const cardStyle = color => ({
+        fill:{patternType:"solid",fgColor:{rgb:color}},
+        font:{name:"Arial",bold:true,color:{rgb:"FFFFFF"},sz:12},
+        alignment:{horizontal:"center",vertical:"center",wrapText:true},
+        border:{top:{style:"medium",color:{rgb:"FFFFFF"}},bottom:{style:"medium",color:{rgb:"FFFFFF"}},left:{style:"medium",color:{rgb:"FFFFFF"}},right:{style:"medium",color:{rgb:"FFFFFF"}}}
+      });
+      const cardValueStyle = color => ({
+        fill:{patternType:"solid",fgColor:{rgb:color}},
+        font:{name:"Arial",bold:true,color:{rgb:"FFFFFF"},sz:20},
+        alignment:{horizontal:"center",vertical:"center"},
+        numFmt:'"RM " #,##0.00',
+        border:{top:{style:"medium",color:{rgb:"FFFFFF"}},bottom:{style:"medium",color:{rgb:"FFFFFF"}},left:{style:"medium",color:{rgb:"FFFFFF"}},right:{style:"medium",color:{rgb:"FFFFFF"}}}
+      });
+      const titleStyle = {font:{name:"Arial",bold:true,color:{rgb:"172B4D"},sz:16},alignment:{vertical:"center"}};
+      const labelStyle = {fill:{patternType:"solid",fgColor:{rgb:"E8EEF9"}},font:{name:"Arial",bold:true,color:{rgb:"263445"}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:"CBD5E1"}},bottom:{style:"thin",color:{rgb:"CBD5E1"}},left:{style:"thin",color:{rgb:"CBD5E1"}},right:{style:"thin",color:{rgb:"CBD5E1"}}}};
+      const valueStyle = {font:{name:"Arial",color:{rgb:"172033"}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:"CBD5E1"}},bottom:{style:"thin",color:{rgb:"CBD5E1"}},left:{style:"thin",color:{rgb:"CBD5E1"}},right:{style:"thin",color:{rgb:"CBD5E1"}}}};
+      const headerStyle = {fill:{patternType:"solid",fgColor:{rgb:"172B4D"}},font:{name:"Arial",bold:true,color:{rgb:"FFFFFF"},sz:10},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:{top:{style:"thin",color:{rgb:"AAB4C4"}},bottom:{style:"thin",color:{rgb:"AAB4C4"}},left:{style:"thin",color:{rgb:"AAB4C4"}},right:{style:"thin",color:{rgb:"AAB4C4"}}}};
+      const bodyStyle = {font:{name:"Arial",color:{rgb:"263445"},sz:10},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:"CBD5E1"}},bottom:{style:"thin",color:{rgb:"CBD5E1"}},left:{style:"thin",color:{rgb:"CBD5E1"}},right:{style:"thin",color:{rgb:"CBD5E1"}}}};
+      const priceInputStyle = {...bodyStyle,fill:{patternType:"solid",fgColor:{rgb:"FFF2CC"}},numFmt:'"RM " #,##0.00'};
+      const moneyStyle = {...bodyStyle,numFmt:'"RM " #,##0.00'};
+      const profitStyle = {...moneyStyle,font:{name:"Arial",bold:true,color:{rgb:"16865D"},sz:10}};
+      const lossStyle = {...moneyStyle,font:{name:"Arial",bold:true,color:{rgb:"D9485F"},sz:10}};
+
+      // Leave two columns and two rows clear above the dashboard cards.
+      setCell("C3","TikTok Shop Performance Summary",titleStyle);
+      ws["!merges"] = [{s:{r:2,c:2},e:{r:2,c:13}}];
+      const cardStartCols = [2,6,10,14];
+      const cardRows = [{label:3,value:4,items:cards.slice(0,4)},{label:7,value:8,items:cards.slice(4)}];
+      cardRows.forEach(group => {
+        group.items.forEach((card,index) => {
+          const startCol = cardStartCols[index];
+          const endCol = startCol + 2;
+          const labelAddress = XLSX.utils.encode_cell({r:group.label,c:startCol});
+          const valueAddress = XLSX.utils.encode_cell({r:group.value,c:startCol});
+          setCell(labelAddress,card.label,cardStyle(card.color));
+          setCell(valueAddress,card.value || "",cardValueStyle(card.color),card.formula ? (card.label === "Profit" ? `SUM(J15:J${14 + allSettledRows.length})` : `SUM(K15:K${14 + allSettledRows.length})`) : null);
+          ws["!merges"].push({s:{r:group.label,c:startCol},e:{r:group.label,c:endCol}},{s:{r:group.value,c:startCol},e:{r:group.value,c:endCol}});
+          for (let c=startCol;c<=endCol;c++) {
+            const labelCell = ws[XLSX.utils.encode_cell({r:group.label,c})];
+            const valueCell = ws[XLSX.utils.encode_cell({r:group.value,c})];
+            if (labelCell) labelCell.s = cardStyle(card.color);
+            if (valueCell) valueCell.s = cardValueStyle(card.color);
+          }
+        });
+      });
+
+      // Small spacing between card rows and before the detail table.
+      const dailyCost = Number(document.getElementById("ads-daily-cost")?.value) || 0;
+      const adsDays = Number(document.getElementById("ads-days")?.value) || 0;
+      setCell("C11","Per Day Ads Cost",labelStyle);
+      setCell("D11",dailyCost,valueStyle);
+      ws["D11"].s = {...valueStyle,numFmt:'"RM " #,##0.00'};
+      setCell("E11","Ads Days",labelStyle);
+      setCell("F11",adsDays,valueStyle);
+
+      const headerRow = 13; // Excel row 14
+      headers.forEach((header,col) => setCell(XLSX.utils.encode_cell({r:headerRow,c:col}),header,headerStyle));
+      const firstDataExcelRow = headerRow + 2; // row 15; leave one blank row after header
+      allSettledRows.forEach((row,index) => {
+        const r = firstDataExcelRow - 1 + index;
+        const excelRow = r + 1;
+        const productsRevenue = parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees));
+        const values = [
+          row.createdTime ?? "", row.adjustmentId ?? "", row.productId ?? "", row.productName ?? "",
+          row.quantity ?? "", parseMoney(row.subtotal), Math.abs(parseMoney(row.totalFees)), productsRevenue, ""
+        ];
+        values.forEach((value,col) => {
+          const style = col === 8 ? priceInputStyle : (col >= 5 && col <= 7 ? moneyStyle : bodyStyle);
+          setCell(XLSX.utils.encode_cell({r,c:col}),value,style);
+        });
+        setCell(XLSX.utils.encode_cell({r,c:9}),"",profitStyle,`IF(I${excelRow}="","",IF(H${excelRow}-I${excelRow}>0,H${excelRow}-I${excelRow},0))`);
+        setCell(XLSX.utils.encode_cell({r,c:10}),"",lossStyle,`IF(I${excelRow}="","",IF(I${excelRow}-H${excelRow}>0,I${excelRow}-H${excelRow},0))`);
+      });
+
+      // Formula cards recalculate whenever Purchased Price cells are entered or edited.
+      const lastDataExcelRow = Math.max(firstDataExcelRow, firstDataExcelRow + allSettledRows.length - 1);
+      const profitCard = ws["C8"];
+      const lossCard = ws["G8"];
+      if (profitCard) profitCard.f = `SUM(J${firstDataExcelRow}:J${lastDataExcelRow})`;
+      if (lossCard) lossCard.f = `SUM(K${firstDataExcelRow}:K${lastDataExcelRow})`;
+
+      ws["!cols"] = [
+        {wch:20},{wch:24},{wch:18},{wch:34},{wch:12},{wch:22},{wch:16},{wch:18},{wch:18},{wch:16},{wch:16},
+        {wch:3},{wch:3},{wch:3},{wch:3},{wch:3},{wch:3}
+      ];
+      ws["!rows"] = [{hpt:18},{hpt:18},{hpt:28},{hpt:28},{hpt:42},{hpt:12},{hpt:28},{hpt:28},{hpt:42},{hpt:12},{hpt:24},{hpt:14},{hpt:10},{hpt:34}];
+      allSettledRows.forEach((_,index) => { ws["!rows"][firstDataExcelRow - 1 + index] = {hpt:22}; });
+      ws["!autofilter"] = {ref:`A${headerRow+1}:K${lastDataExcelRow}`};
+      ws["!freeze"] = {xSplit:0,ySplit:headerRow+1,topLeftCell:`A${headerRow+2}`,activePane:"bottomLeft",state:"frozen"};
+      ws["!ref"] = `A1:Q${lastDataExcelRow}`;
+      XLSX.utils.book_append_sheet(wb,ws,"Master Report");
+      wb.Workbook = {CalcPr:{calcMode:"auto",fullCalcOnLoad:true,forceFullCalc:true}};
+      XLSX.writeFile(wb,"Complete-Live-Record-Data-and-Summary.xlsx",{cellStyles:true});
     }
 
     function applyColumnFilters() {

@@ -121,7 +121,12 @@
       cursor: pointer;
     }
     .upload-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
-    .upload-status { margin-top: 7px; min-height: 14px; color: #344054; font-size: 10px; overflow-wrap: anywhere; }
+    .upload-status { margin-top: 7px; min-height: 18px; color: #344054; font-size: 10px; overflow-wrap: anywhere; }
+    .upload-progress { margin-top:8px; }
+    .upload-progress[hidden] { display:none; }
+    .progress-track { width:100%; height:7px; overflow:hidden; border-radius:999px; background:rgba(52,64,84,.14); }
+    .progress-fill { width:0%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#4776e6,#12b8a6); transition:width .25s ease; }
+    .progress-caption { display:flex; justify-content:space-between; gap:8px; margin-top:5px; color:#475467; font-size:10px; }
     .table-panel { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
     .table-panel[hidden] { display: none; }
     .table-title-row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
@@ -240,6 +245,7 @@
             <input class="upload-input" id="without-settled-file" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf">
           </div>
           <div class="upload-status" id="without-settled-status" aria-live="polite"></div>
+          <div class="upload-progress" id="without-settled-progress" hidden><div class="progress-track"><div class="progress-fill" id="without-settled-progress-fill"></div></div><div class="progress-caption"><span id="without-settled-progress-label">Preparing file…</span><span id="without-settled-progress-percent">0%</span></div></div>
         </article>
         <article class="upload-card">
           <h3>Upload Sheet Including settled amount</h3>
@@ -250,6 +256,7 @@
             <input class="upload-input" id="with-settled-file" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf">
           </div>
           <div class="upload-status" id="with-settled-status" aria-live="polite"></div>
+          <div class="upload-progress" id="with-settled-progress" hidden><div class="progress-track"><div class="progress-fill" id="with-settled-progress-fill"></div></div><div class="progress-caption"><span id="with-settled-progress-label">Preparing file…</span><span id="with-settled-progress-percent">0%</span></div></div>
         </article>
       </div>
       <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
@@ -421,11 +428,42 @@
       document.getElementById("without-settled-results").hidden = false;
     }
 
+    function setUploadProgress(prefix, percent, label, visible = true) {
+      const panel = document.getElementById(prefix + "-progress");
+      const fill = document.getElementById(prefix + "-progress-fill");
+      const caption = document.getElementById(prefix + "-progress-label");
+      const number = document.getElementById(prefix + "-progress-percent");
+      panel.hidden = !visible;
+      fill.style.width = Math.max(0, Math.min(100, percent)) + "%";
+      caption.textContent = label;
+      number.textContent = Math.round(percent) + "%";
+    }
+
+    function simulateProgress(prefix) {
+      let progress = 8;
+      setUploadProgress(prefix, progress, "Reading file…");
+      const timer = setInterval(() => {
+        progress = Math.min(progress + Math.max(2, (88 - progress) * 0.12), 88);
+        setUploadProgress(prefix, progress, "Extracting and processing data…");
+      }, 250);
+      return {
+        finish(label) {
+          clearInterval(timer);
+          setUploadProgress(prefix, 100, label);
+        },
+        fail() {
+          clearInterval(timer);
+          setUploadProgress(prefix, 0, "Processing failed");
+        }
+      };
+    }
+
     async function handleWithoutSettledFile(file) {
       const status = document.getElementById("without-settled-status");
       const results = document.getElementById("without-settled-results");
+      const progress = simulateProgress("without-settled");
       status.classList.remove("error-text");
-      status.textContent = "Reading " + file.name + "…";
+      status.textContent = "Selected: " + file.name;
       results.hidden = true;
       try {
         const ext = file.name.split(".").pop().toLowerCase();
@@ -436,8 +474,10 @@
         else throw new Error("Unsupported file type. Choose XLSX, XLS, CSV, DOCX or PDF.");
         const extracted = mapRows(rows);
         renderExtractedRows(extracted);
+        progress.finish("Processing complete");
         status.textContent = "Successfully extracted " + extracted.length + " rows from " + file.name;
       } catch (error) {
+        progress.fail();
         status.classList.add("error-text");
         status.textContent = error.message || "Could not read this file.";
       }
@@ -453,7 +493,14 @@
       const file = event.target.files && event.target.files[0];
       const status = document.getElementById("with-settled-status");
       status.classList.remove("error-text");
-      status.textContent = file ? "Selected: " + file.name + " (settled-amount extraction will be added next)." : "";
+      const progress = document.getElementById("with-settled-progress");
+      progress.hidden = !file;
+      if (file) {
+        document.getElementById("with-settled-progress-fill").style.width = "100%";
+        document.getElementById("with-settled-progress-label").textContent = "File selected — extraction not enabled yet";
+        document.getElementById("with-settled-progress-percent").textContent = "100%";
+        status.textContent = "Selected: " + file.name + " (settled-amount extraction will be added next).";
+      } else status.textContent = "";
     });
   </script>
 </body>

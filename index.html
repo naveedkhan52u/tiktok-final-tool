@@ -405,6 +405,8 @@
     function renderExtractedRows(data) {
       allExtractedRows = data;
       applyColumnFilters();
+      // Re-match the second preview if its file was uploaded before the first file.
+      refreshSettledProductNames();
     }
 
     function applyColumnFilters() {
@@ -464,20 +466,39 @@
     let allSettledRows = [];
 
     function normalizeOrderId(value) {
-      let id = String(value ?? "").trim();
-      // Excel sometimes converts integer IDs to a decimal-looking string.
+      let id = String(value ?? "").trim().replace(/^['"]|['"]$/g, "");
+      // Remove common export suffixes and formatting while retaining the full ID digits.
+      id = id.replace(/\s*\*\s*\d+\s*;?$/g, "").trim();
       if (/^\d+\.0+$/.test(id)) id = id.replace(/\.0+$/, "");
-      return id;
+      return id.toLowerCase();
+    }
+
+    function orderIdCandidates(value) {
+      const normalized = normalizeOrderId(value);
+      const digits = normalized.replace(/\D/g, "");
+      return [...new Set([normalized, digits].filter(Boolean))];
     }
 
     function getProductNamesForOrder(orderId) {
-      const targetId = normalizeOrderId(orderId);
-      if (!targetId) return "Product not found";
-      const names = [...new Set(allExtractedRows
-        .filter(row => normalizeOrderId(row.orderId) === targetId)
+      const targetCandidates = orderIdCandidates(orderId);
+      if (!targetCandidates.length) return "Product not found";
+      const matches = allExtractedRows.filter(row => {
+        const sourceCandidates = orderIdCandidates(row.orderId);
+        return sourceCandidates.some(candidate => targetCandidates.includes(candidate));
+      });
+      const names = [...new Set(matches
         .map(row => String(row.productName ?? "").trim())
         .filter(Boolean))];
       return names.length ? names.join(" | ") : "Product not found";
+    }
+
+    function refreshSettledProductNames() {
+      if (!allSettledRows.length) return;
+      allSettledRows = allSettledRows.map(row => ({
+        ...row,
+        productName: getProductNamesForOrder(row.adjustmentId)
+      }));
+      applySettledFilters();
     }
 
     function renderSettledRows(data) {

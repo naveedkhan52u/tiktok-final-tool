@@ -306,6 +306,18 @@
         </div>
         </section>
       </details>
+      <section class="table-panel master-table-panel" id="complete-live-records" hidden aria-live="polite">
+        <div class="table-title-row">
+          <h2>Complete Live Record Data</h2>
+          <span class="table-meta" id="complete-live-record-count">0 records</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Order/Adjustment ID</th><th>Product Name</th><th>Subtotal before discounts</th><th>Total Fees</th></tr></thead>
+            <tbody id="complete-live-record-body"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
 
     <section class="workspace" aria-label="Tool setup">
@@ -514,6 +526,53 @@
       applySettledFilters();
     }
 
+    function renderCompleteLiveRecords() {
+      const panel = document.getElementById("complete-live-records");
+      const body = document.getElementById("complete-live-record-body");
+      body.replaceChildren();
+      allSettledRows.forEach(row => {
+        const tr = document.createElement("tr");
+        const values = [row.adjustmentId, row.productName, row.subtotal, row.totalFees];
+        const labels = ["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"];
+        values.forEach((value, index) => {
+          const fullText = value == null ? "" : String(value);
+          const td = document.createElement("td");
+          const wrap = document.createElement("div");
+          wrap.className = "cell-content";
+          const span = document.createElement("span");
+          span.className = "cell-value";
+          span.textContent = fullText;
+          span.title = fullText;
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "copy-cell";
+          copy.textContent = "⧉";
+          copy.title = "Copy " + labels[index];
+          copy.setAttribute("aria-label", "Copy " + labels[index]);
+          copy.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(fullText); }
+            catch {
+              const helper = document.createElement("textarea");
+              helper.value = fullText;
+              document.body.appendChild(helper);
+              helper.select();
+              document.execCommand("copy");
+              helper.remove();
+            }
+            copy.textContent = "✓";
+            copy.classList.add("copied");
+            setTimeout(() => { copy.textContent = "⧉"; copy.classList.remove("copied"); }, 1200);
+          });
+          wrap.append(span, copy);
+          td.appendChild(wrap);
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      document.getElementById("complete-live-record-count").textContent = allSettledRows.length + " records";
+      panel.hidden = allSettledRows.length === 0;
+    }
+
     function applySettledFilters() {
       const body = document.getElementById("with-settled-table-body");
       body.replaceChildren();
@@ -563,6 +622,7 @@
       });
       document.getElementById("with-settled-count").textContent = filtered.length + " of " + allSettledRows.length + " rows";
       document.getElementById("with-settled-results").hidden = false;
+      renderCompleteLiveRecords();
     }
 
     async function handleWithSettledFile(file) {

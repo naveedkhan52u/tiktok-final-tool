@@ -560,8 +560,8 @@
         {label:"Total Commission",color:"EA7B24",value:document.getElementById("total-commission")?.textContent || "RM 0.00"},
         {label:"Total Profit",color:"16865D",formula:true},
         {label:"Total Loss",color:"D9485F",formula:true},
-        {label:"Ads Budget",color:"4657BD",value:document.getElementById("ads-budget")?.textContent || "RM 0.00"},
-        {label:"Total Revenue",color:"7546C8",value:document.getElementById("total-revenue")?.textContent || "RM 0.00"}
+        {label:"Ads Budget",color:"4657BD",formula:true},
+        {label:"Total Revenue",color:"7546C8",formula:true}
       ];
 
       const wb = XLSX.utils.book_new();
@@ -607,7 +607,15 @@
           const labelAddress = XLSX.utils.encode_cell({r:group.label,c:startCol});
           const valueAddress = XLSX.utils.encode_cell({r:group.value,c:startCol});
           setCell(labelAddress,card.label,cardStyle(card.color));
-          setCell(valueAddress,card.value || "",cardValueStyle(card.color),card.formula ? (card.label === "Total Profit" ? `SUM(J13:J${12 + allSettledRows.length})` : `SUM(K13:K${12 + allSettledRows.length})`) : null);
+          let cardFormula = null;
+          if (card.formula) {
+            const lastRow = Math.max(13, 12 + allSettledRows.length);
+            if (card.label === "Total Profit") cardFormula = `SUM(J13:J${lastRow})`;
+            else if (card.label === "Total Loss") cardFormula = `SUM(K13:K${lastRow})`;
+            else if (card.label === "Ads Budget") cardFormula = "C9*E9";
+            else if (card.label === "Total Revenue") cardFormula = `SUM(H13:H${lastRow})-SUM(K13:K${lastRow})-E8`;
+          }
+          setCell(valueAddress,card.value || "",cardValueStyle(card.color),cardFormula);
           ws["!merges"].push({s:{r:group.label,c:startCol},e:{r:group.label,c:endCol}},{s:{r:group.value,c:startCol},e:{r:group.value,c:endCol}});
           for (let c=startCol;c<=endCol;c++) {
             const labelCell = ws[XLSX.utils.encode_cell({r:group.label,c})];
@@ -622,10 +630,9 @@
       const dailyCost = Number(document.getElementById("ads-daily-cost")?.value) || 0;
       const adsDays = Number(document.getElementById("ads-days")?.value) || 0;
       setCell("B9","Per Day Ads Cost",labelStyle);
-      setCell("C9",dailyCost,valueStyle);
-      ws["C9"].s = {...valueStyle,numFmt:'"RM " #,##0.00'};
+      setCell("C9",dailyCost,{...priceInputStyle,numFmt:'"RM " #,##0.00'});
       setCell("D9","Ads Days",labelStyle);
-      setCell("E9",adsDays,valueStyle);
+      setCell("E9",adsDays,{...priceInputStyle,numFmt:"0"});
 
       const headerRow = 11; // Excel row 12
       headers.forEach((header,col) => setCell(XLSX.utils.encode_cell({r:headerRow,c:col}),header,headerStyle));

@@ -558,8 +558,8 @@
         {label:"Total Orders",color:"2563EB",value:document.getElementById("total-orders")?.textContent || "0"},
         {label:"Total Order Amount",color:"0F9D8A",value:document.getElementById("total-order-amount")?.textContent || "RM 0.00"},
         {label:"Total Commission",color:"EA7B24",value:document.getElementById("total-commission")?.textContent || "RM 0.00"},
-        {label:"Profit",color:"16865D",formula:true},
-        {label:"Loss",color:"D9485F",formula:true},
+        {label:"Total Profit",color:"16865D",formula:true},
+        {label:"Total Loss",color:"D9485F",formula:true},
         {label:"Ads Budget",color:"4657BD",value:document.getElementById("ads-budget")?.textContent || "RM 0.00"},
         {label:"Total Revenue",color:"7546C8",value:document.getElementById("total-revenue")?.textContent || "RM 0.00"}
       ];
@@ -595,19 +595,19 @@
       const profitStyle = {...moneyStyle,font:{name:"Arial",bold:true,color:{rgb:"16865D"},sz:10}};
       const lossStyle = {...moneyStyle,font:{name:"Arial",bold:true,color:{rgb:"D9485F"},sz:10}};
 
-      // Leave two columns and two rows clear above the dashboard cards.
-      setCell("C3","TikTok Shop Performance Summary",titleStyle);
-      ws["!merges"] = [{s:{r:2,c:2},e:{r:2,c:13}}];
-      const cardStartCols = [2,6,10,14];
-      const cardRows = [{label:3,value:4,items:cards.slice(0,4)},{label:7,value:8,items:cards.slice(4)}];
+      // Compact dashboard: one blank column on the left and one blank row above.
+      setCell("B2","TikTok Shop Performance Summary",titleStyle);
+      ws["!merges"] = [{s:{r:1,c:1},e:{r:1,c:11}}];
+      const cardStartCols = [1,4,7,10];
+      const cardRows = [{label:2,value:3,items:cards.slice(0,4)},{label:5,value:6,items:cards.slice(4)}];
       cardRows.forEach(group => {
         group.items.forEach((card,index) => {
           const startCol = cardStartCols[index];
-          const endCol = startCol + 2;
+          const endCol = startCol + 1;
           const labelAddress = XLSX.utils.encode_cell({r:group.label,c:startCol});
           const valueAddress = XLSX.utils.encode_cell({r:group.value,c:startCol});
           setCell(labelAddress,card.label,cardStyle(card.color));
-          setCell(valueAddress,card.value || "",cardValueStyle(card.color),card.formula ? (card.label === "Profit" ? `SUM(J15:J${14 + allSettledRows.length})` : `SUM(K15:K${14 + allSettledRows.length})`) : null);
+          setCell(valueAddress,card.value || "",cardValueStyle(card.color),card.formula ? (card.label === "Total Profit" ? `SUM(J13:J${12 + allSettledRows.length})` : `SUM(K13:K${12 + allSettledRows.length})`) : null);
           ws["!merges"].push({s:{r:group.label,c:startCol},e:{r:group.label,c:endCol}},{s:{r:group.value,c:startCol},e:{r:group.value,c:endCol}});
           for (let c=startCol;c<=endCol;c++) {
             const labelCell = ws[XLSX.utils.encode_cell({r:group.label,c})];
@@ -618,18 +618,18 @@
         });
       });
 
-      // Small spacing between card rows and before the detail table.
+      // Compact ads inputs with one blank row separating them from the cards.
       const dailyCost = Number(document.getElementById("ads-daily-cost")?.value) || 0;
       const adsDays = Number(document.getElementById("ads-days")?.value) || 0;
-      setCell("C11","Per Day Ads Cost",labelStyle);
-      setCell("D11",dailyCost,valueStyle);
-      ws["D11"].s = {...valueStyle,numFmt:'"RM " #,##0.00'};
-      setCell("E11","Ads Days",labelStyle);
-      setCell("F11",adsDays,valueStyle);
+      setCell("B9","Per Day Ads Cost",labelStyle);
+      setCell("C9",dailyCost,valueStyle);
+      ws["C9"].s = {...valueStyle,numFmt:'"RM " #,##0.00'};
+      setCell("D9","Ads Days",labelStyle);
+      setCell("E9",adsDays,valueStyle);
 
-      const headerRow = 13; // Excel row 14
+      const headerRow = 11; // Excel row 12
       headers.forEach((header,col) => setCell(XLSX.utils.encode_cell({r:headerRow,c:col}),header,headerStyle));
-      const firstDataExcelRow = headerRow + 2; // row 15; leave one blank row after header
+      const firstDataExcelRow = headerRow + 2; // row 13; leave one blank row after header
       allSettledRows.forEach((row,index) => {
         const r = firstDataExcelRow - 1 + index;
         const excelRow = r + 1;
@@ -648,20 +648,19 @@
 
       // Formula cards recalculate whenever Purchased Price cells are entered or edited.
       const lastDataExcelRow = Math.max(firstDataExcelRow, firstDataExcelRow + allSettledRows.length - 1);
-      const profitCard = ws["C8"];
-      const lossCard = ws["G8"];
+      const profitCard = ws["K4"];
+      const lossCard = ws["B7"];
       if (profitCard) profitCard.f = `SUM(J${firstDataExcelRow}:J${lastDataExcelRow})`;
       if (lossCard) lossCard.f = `SUM(K${firstDataExcelRow}:K${lastDataExcelRow})`;
 
       ws["!cols"] = [
-        {wch:20},{wch:24},{wch:18},{wch:34},{wch:12},{wch:22},{wch:16},{wch:18},{wch:18},{wch:16},{wch:16},
-        {wch:3},{wch:3},{wch:3},{wch:3},{wch:3},{wch:3}
+        {wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18}
       ];
-      ws["!rows"] = [{hpt:18},{hpt:18},{hpt:28},{hpt:28},{hpt:42},{hpt:12},{hpt:28},{hpt:28},{hpt:42},{hpt:12},{hpt:24},{hpt:14},{hpt:10},{hpt:34}];
+      ws["!rows"] = [{hpt:12},{hpt:20},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:8},{hpt:10},{hpt:32}];
       allSettledRows.forEach((_,index) => { ws["!rows"][firstDataExcelRow - 1 + index] = {hpt:22}; });
       ws["!autofilter"] = {ref:`A${headerRow+1}:K${lastDataExcelRow}`};
       ws["!freeze"] = {xSplit:0,ySplit:headerRow+1,topLeftCell:`A${headerRow+2}`,activePane:"bottomLeft",state:"frozen"};
-      ws["!ref"] = `A1:Q${lastDataExcelRow}`;
+      ws["!ref"] = `A1:L${lastDataExcelRow}`;
       XLSX.utils.book_append_sheet(wb,ws,"Master Report");
       wb.Workbook = {CalcPr:{calcMode:"auto",fullCalcOnLoad:true,forceFullCalc:true}};
       XLSX.writeFile(wb,"Complete-Live-Record-Data-and-Summary.xlsx",{cellStyles:true});

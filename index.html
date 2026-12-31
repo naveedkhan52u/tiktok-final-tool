@@ -544,6 +544,7 @@
     function renderSettledRows(data) {
       allSettledRows = data.map(row => ({
         ...row,
+        productId: getProductIdsForOrder(row.adjustmentId),
         productName: getProductNamesForOrder(row.adjustmentId)
       }));
       applySettledFilters();
@@ -556,7 +557,7 @@
       allSettledRows.forEach(row => {
         const tr = document.createElement("tr");
         const values = [row.adjustmentId, row.productId, row.productName, row.subtotal, row.totalFees];
-        const labels = ["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"];
+        const labels = ["Order/Adjustment ID", "Product ID", "Product Name", "Subtotal before discounts", "Total Fees"];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
           const td = document.createElement("td");

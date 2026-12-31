@@ -325,7 +325,7 @@
         </div>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th></tr></thead>
+            <thead><tr><th>Order Created Date</th><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th></tr></thead>
             <tbody id="complete-live-record-body"></tbody>
           </table>
         </div>
@@ -351,7 +351,8 @@
       { key: "skuId", label: "SKU ID", aliases: ["sku id", "skuid", "seller sku"] },
       { key: "productName", label: "Product Name", aliases: ["product name", "productname", "product"] },
       { key: "quantity", label: "Quantity", aliases: ["quantity", "qty"] },
-      { key: "skuPrice", label: "SKU Unit Original Price", aliases: ["sku unit original price", "sku unit original price (rm)", "sku unit original price(rm)", "unit original price"] }
+      { key: "skuPrice", label: "SKU Unit Original Price", aliases: ["sku unit original price", "sku unit original price (rm)", "sku unit original price(rm)", "unit original price"] },
+      { key: "createdTime", label: "Created Time", aliases: ["created time", "createdtime", "order created date", "created date"] }
     ];
 
     const settledColumns = [
@@ -531,6 +532,11 @@
       return quantities.length ? quantities.join(" | ") : "Quantity not found";
     }
 
+    function getCreatedTimeForOrder(orderId) {
+      const times = [...new Set(getMatchedOrderRows(orderId).map(row => String(row.createdTime ?? "").trim()).filter(Boolean))];
+      return times.length ? times.join(" | ") : "Date not found";
+    }
+
     function getProductIdsForOrder(orderId) {
       const ids = [...new Set(getMatchedOrderRows(orderId)
         .map(row => String(row.skuId ?? "").trim())
@@ -544,7 +550,8 @@
         ...row,
         productId: getProductIdsForOrder(row.adjustmentId),
         productName: getProductNamesForOrder(row.adjustmentId),
-        quantity: getQuantitiesForOrder(row.adjustmentId)
+        quantity: getQuantitiesForOrder(row.adjustmentId),
+        createdTime: getCreatedTimeForOrder(row.adjustmentId)
       }));
       applySettledFilters();
     }
@@ -565,8 +572,8 @@
       body.replaceChildren();
       allSettledRows.forEach(row => {
         const tr = document.createElement("tr");
-        const values = [row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees];
-        const labels = ["Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees"];
+        const values = [row.createdTime, row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees];
+        const labels = ["Order Created Date", "Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees"];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
           const td = document.createElement("td");

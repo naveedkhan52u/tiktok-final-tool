@@ -69,14 +69,14 @@
     .card.loss { background: linear-gradient(135deg, #f05b72, #c92a45); }
     .card.ads { background: linear-gradient(135deg, #5366d8, #3445a5); }
     .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .card-label { font-size: 11px; font-weight: 700; letter-spacing: .2px; color: rgba(255,255,255,.9); }
+    .card-label { font-size: 11px; font-weight: 700; letter-spacing: .2px; color: #111827; }
     .card-icon {
       width: 29px; height: 29px; display: grid; place-items: center;
       border: 1px solid rgba(255,255,255,.25); border-radius: 10px;
       background: rgba(255,255,255,.14); font-size: 16px;
     }
-    .card-value { margin-top: 24px; font-size: clamp(27px, 3vw, 34px); font-weight: 800; letter-spacing: -1px; line-height: 1; }
-    .card-note { margin-top: 7px; color: rgba(255,255,255,.76); font-size: 11px; }
+    .card-value { margin-top: 24px; font-size: clamp(27px, 3vw, 34px); font-weight: 500; letter-spacing: -1px; line-height: 1; }
+    .card-note { margin-top: 7px; color: #111827; font-size: 11px; }
     .workspace {
       margin-top: 25px; padding: 22px; border: 1px solid var(--line);
       border-radius: 16px; background: var(--surface);
@@ -134,11 +134,6 @@
           <div class="card-value" id="total-commission">RM 0.00</div>
           <div class="card-note">Commission deductions</div>
         </article>
-        <article class="card revenue">
-          <div class="card-top"><span class="card-label">Total Revenue</span><span class="card-icon" aria-hidden="true">↗</span></div>
-          <div class="card-value" id="total-revenue">RM 0.00</div>
-          <div class="card-note">Revenue summary</div>
-        </article>
         <article class="card profit">
           <div class="card-top"><span class="card-label">Profit</span><span class="card-icon" aria-hidden="true">↗</span></div>
           <div class="card-value" id="profit">RM 0.00</div>
@@ -153,6 +148,11 @@
           <div class="card-top"><span class="card-label">Ads Budget</span><span class="card-icon" aria-hidden="true">RM</span></div>
           <div class="card-value" id="ads-budget">RM 0.00</div>
           <div class="card-note">Advertising budget</div>
+        </article>
+        <article class="card revenue">
+          <div class="card-top"><span class="card-label">Total Revenue</span><span class="card-icon" aria-hidden="true">↗</span></div>
+          <div class="card-value" id="total-revenue">RM 0.00</div>
+          <div class="card-note">Revenue summary</div>
         </article>
       </div>
     </section>

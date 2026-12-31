@@ -91,6 +91,13 @@
       width: min(580px, 100%);
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     }
+    .ads-calculator-card { margin:14px 0; padding:14px; border:1px solid #c7d2fe; border-radius:12px; background:linear-gradient(135deg,#eff6ff,#f5f3ff); }
+    .ads-calculator-card h3 { margin:0 0 10px; color:#111827; font-size:15px; }
+    .ads-calculator-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .ads-calculator-fields label { display:flex; flex-direction:column; gap:6px; color:#111827; font-size:12px; font-weight:600; }
+    .ads-calculator-fields input,.ads-calculator-fields output { box-sizing:border-box; width:100%; min-height:36px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:#111827; font:inherit; font-size:13px; }
+    .ads-calculator-fields output { display:flex; align-items:center; font-weight:700; }
+    @media(max-width:650px) { .ads-calculator-fields { grid-template-columns:1fr; } }
     .upload-card {
       padding: 10px; border: 1px solid transparent; border-radius: 12px;
       box-shadow: 0 5px 14px rgba(16,24,40,.07);
@@ -484,9 +491,10 @@
 
     function updateSummaryCards() {
       const subtotal = allSettledRows.reduce((sum, row) => sum + parseMoney(row.subtotal), 0);
-      const fees = allSettledRows.reduce((sum, row) => sum + parseMoney(row.totalFees), 0);
+      const fees = allSettledRows.reduce((sum, row) => sum + Math.abs(parseMoney(row.totalFees)), 0);
       document.getElementById("total-order-amount").textContent = "RM " + subtotal.toFixed(2);
       document.getElementById("total-commission").textContent = "RM " + fees.toFixed(2);
+      updateAdsBudget();
     }
 
     function applyColumnFilters() {
@@ -817,6 +825,15 @@
 
     document.querySelectorAll(".column-filter").forEach(input => input.addEventListener("input", applyColumnFilters));
     installFilterClearButtons();
+    function updateAdsBudget() {
+      const daily = Math.max(0, Number(document.getElementById("ads-daily-cost").value) || 0);
+      const days = Math.max(0, Math.floor(Number(document.getElementById("ads-days").value) || 0));
+      const total = daily * days;
+      document.getElementById("ads-total-budget").textContent = "RM " + total.toFixed(2);
+      document.getElementById("ads-budget").textContent = "RM " + total.toFixed(2);
+    }
+    ["ads-daily-cost", "ads-days"].forEach(id => document.getElementById(id).addEventListener("input", updateAdsBudget));
+    updateAdsBudget();
 
     document.getElementById("without-settled-file").addEventListener("change", event => {
       const file = event.target.files && event.target.files[0];

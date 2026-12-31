@@ -178,6 +178,17 @@
     .table-dropdown > summary::after { content:"＋"; font-size:16px; margin-left:auto; }
     .table-dropdown[open] > summary::after { content:"−"; }
     .table-dropdown .table-panel { margin:0; border:0; border-top:1px solid #e3e7ef; border-radius:0; }
+  
+    /* Keep settled-table headers aligned with their corresponding data columns. */
+    #with-settled-results .data-table { width:100%; min-width:900px; table-layout:fixed; }
+    #with-settled-results .data-table thead tr:first-child th { position:sticky; top:0; z-index:4; white-space:normal; vertical-align:middle; padding:11px 10px; line-height:1.35; }
+    #with-settled-results .data-table thead tr.filter-row th { position:sticky; top:46px; z-index:5; }
+    #with-settled-results .data-table th:nth-child(1) { width:23%; }
+    #with-settled-results .data-table th:nth-child(2) { width:16%; }
+    #with-settled-results .data-table th:nth-child(3) { width:23%; }
+    #with-settled-results .data-table th:nth-child(4) { width:21%; }
+    #with-settled-results .data-table th:nth-child(5) { width:17%; }
+    #with-settled-results .data-table th { overflow-wrap:anywhere; }
   </style>
 </head>
 <body>

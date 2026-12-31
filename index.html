@@ -354,7 +354,7 @@
         </div>
         <div class="table-wrap master-table-wrap">
           <table class="data-table">
-            <thead><tr><th>Order Created Date</th><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th></tr></thead>
+            <thead><tr><th>Order Created Date</th><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th><th>Products Revenue</th></tr></thead>
             <tbody id="complete-live-record-body"></tbody>
           </table>
         </div>
@@ -655,8 +655,9 @@
       });
       filteredRows.forEach(row => {
         const tr = document.createElement("tr");
-        const values = [row.createdTime, row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees];
-        const labels = ["Order Created Date", "Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees"];
+        const productsRevenue = parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees));
+        const values = [row.createdTime, row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees, "RM " + productsRevenue.toFixed(2)];
+        const labels = ["Order Created Date", "Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees", "Products Revenue"];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
           const td = document.createElement("td");

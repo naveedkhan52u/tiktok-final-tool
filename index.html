@@ -193,6 +193,9 @@
     .table-dropdown > summary::after { content:"＋"; font-size:16px; margin-left:auto; }
     .table-dropdown[open] > summary::after { content:"−"; }
     .table-dropdown .table-panel { margin:0; border:0; border-top:1px solid #e3e7ef; border-radius:0; }
+    .table-export-row { display:flex; justify-content:flex-end; padding:12px 14px 0; }
+    .download-table-btn { border:0; border-radius:8px; padding:9px 15px; background:#2563eb; color:#fff; font-weight:750; cursor:pointer; }
+    .download-table-btn:hover { background:#1d4ed8; }
   
     /* Keep settled-table headers aligned with their corresponding data columns. */
     #with-settled-results .data-table { width:100%; min-width:900px; table-layout:fixed; }
@@ -303,8 +306,9 @@
       <details class="table-dropdown" id="without-settled-dropdown">
         <summary>Table of without Settled Amount <span class="table-meta" id="without-settled-count"></span></summary>
         <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
+        <div class="table-export-row"><button type="button" class="download-table-btn" onclick="downloadStyledTable('without-settled-table-body','without-settled-table','Table-without-Settled-Amount.xls')">Download Table</button></div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table" id="without-settled-table">
             <thead>
               <tr><th>Order ID</th><th>Order Status</th><th>SKU ID</th><th>Product Name</th><th>Quantity</th><th>SKU Unit Original Price</th></tr>
               <tr class="filter-row">
@@ -324,8 +328,9 @@
       <details class="table-dropdown" id="with-settled-dropdown">
         <summary>Table of Including settled amount <span class="table-meta" id="with-settled-count"></span></summary>
         <section class="table-panel" id="with-settled-results" hidden aria-live="polite">
+        <div class="table-export-row"><button type="button" class="download-table-btn" onclick="downloadStyledTable('with-settled-table-body','with-settled-table','Table-Including-Settled-Amount.xls')">Download Table</button></div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table" id="with-settled-table">
             <thead>
               <tr><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Subtotal before discounts</th><th>Total Fees</th></tr>
               <tr class="filter-row">
@@ -503,8 +508,38 @@
       const productsRevenue = allSettledRows.reduce((sum, row) => sum + (parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees))), 0);
       document.getElementById("total-order-amount").textContent = "RM " + subtotal.toFixed(2);
       document.getElementById("total-commission").textContent = "RM " + fees.toFixed(2);
-      document.getElementById("total-revenue").textContent = "RM " + productsRevenue.toFixed(2);
       updateAdsBudget();
+      updateNetRevenue(productsRevenue);
+    }
+
+    function updateNetRevenue(productsRevenue) {
+      const revenue = productsRevenue ?? allSettledRows.reduce((sum, row) => sum + (parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees))), 0);
+      const budgetText = document.getElementById("ads-total-budget")?.textContent || "RM 0";
+      const adsBudget = parseMoney(budgetText);
+      document.getElementById("total-revenue").textContent = "RM " + (revenue - adsBudget).toFixed(2);
+    }
+
+    function downloadStyledTable(tbodyId, tableId, filename) {
+      const table = document.getElementById(tableId);
+      if (!table) return;
+      const headers = Array.from(table.querySelectorAll("thead tr:first-child th")).map(th => th.textContent.trim());
+      const bodyRows = Array.from(document.getElementById(tbodyId).querySelectorAll("tr"));
+      const escapeHtml = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const headerHtml = headers.map(label => '<th style="background:#263b63;color:#ffffff;font-weight:bold;border:1px solid #111827;padding:9px;text-align:center;">' + escapeHtml(label) + '</th>').join("");
+      const rowsHtml = bodyRows.map(row => '<tr>' + Array.from(row.cells).map(cell => {
+        const value = cell.querySelector(".cell-value")?.textContent ?? cell.textContent.trim();
+        return '<td style="border:1px solid #6b7280;padding:7px;mso-number-format:\\@;">' + escapeHtml(value) + '</td>';
+      }).join("") + '</tr>').join("");
+      const html = '<html><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;"><thead><tr>' + headerHtml + '</tr></thead><tbody>' + rowsHtml + '</tbody></table></body></html>';
+      const blob = new Blob(['\\ufeff', html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
     }
 
     function applyColumnFilters() {
@@ -851,6 +886,7 @@
       const total = daily * days;
       totalOutput.textContent = "RM " + total.toFixed(2);
       cardOutput.textContent = "RM " + total.toFixed(2);
+      updateNetRevenue();
     }
     ["ads-daily-cost", "ads-days"].forEach(id => {
       const input = document.getElementById(id);

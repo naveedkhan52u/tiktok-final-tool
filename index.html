@@ -50,14 +50,14 @@
     .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 34px 0 16px; }
     .section-heading h2 { margin: 0; font-size: 15px; letter-spacing: -.2px; }
     .currency { color: #667085; font-size: 12px; font-weight: 650; }
-    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .card {
-      position: relative; min-height: 158px; overflow: hidden;
-      padding: 21px 20px; border-radius: 17px; color: #fff;
+      position: relative; min-height: 126px; overflow: hidden;
+      padding: 15px 16px; border-radius: 14px; color: #fff;
       box-shadow: 0 10px 25px rgba(16, 24, 40, .08);
     }
     .card::after {
-      content: ""; position: absolute; width: 115px; height: 115px;
+      content: ""; position: absolute; width: 90px; height: 90px;
       right: -35px; bottom: -50px; border: 18px solid rgba(255,255,255,.13);
       border-radius: 50%;
     }
@@ -65,15 +65,18 @@
     .card.amount { background: linear-gradient(135deg, #12b8a6, #087e91); }
     .card.commission { background: linear-gradient(135deg, #f59e42, #e66b38); }
     .card.revenue { background: linear-gradient(135deg, #9b6bea, #6941c6); }
+    .card.profit { background: linear-gradient(135deg, #20b486, #087f5b); }
+    .card.loss { background: linear-gradient(135deg, #f05b72, #c92a45); }
+    .card.ads { background: linear-gradient(135deg, #5366d8, #3445a5); }
     .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .card-label { font-size: 12px; font-weight: 700; letter-spacing: .2px; color: rgba(255,255,255,.9); }
+    .card-label { font-size: 11px; font-weight: 700; letter-spacing: .2px; color: rgba(255,255,255,.9); }
     .card-icon {
-      width: 34px; height: 34px; display: grid; place-items: center;
+      width: 29px; height: 29px; display: grid; place-items: center;
       border: 1px solid rgba(255,255,255,.25); border-radius: 10px;
       background: rgba(255,255,255,.14); font-size: 16px;
     }
     .card-value { margin-top: 24px; font-size: clamp(27px, 3vw, 34px); font-weight: 800; letter-spacing: -1px; line-height: 1; }
-    .card-note { margin-top: 9px; color: rgba(255,255,255,.76); font-size: 11px; }
+    .card-note { margin-top: 7px; color: rgba(255,255,255,.76); font-size: 11px; }
     .workspace {
       margin-top: 25px; padding: 22px; border: 1px solid var(--line);
       border-radius: 16px; background: var(--surface);
@@ -87,8 +90,8 @@
       .status { font-size: 10px; }
       main { width: 90%; margin: 30px auto 48px; }
       .cards { gap: 11px; }
-      .card { min-height: 142px; padding: 16px 14px; border-radius: 14px; }
-      .card-value { margin-top: 22px; font-size: 27px; }
+      .card { min-height: 118px; padding: 13px 12px; border-radius: 12px; }
+      .card-value { margin-top: 17px; font-size: 21px; }
       .card-label { font-size: 11px; }
       .section-heading { margin-top: 27px; }
     }
@@ -135,6 +138,21 @@
           <div class="card-top"><span class="card-label">Total Revenue</span><span class="card-icon" aria-hidden="true">↗</span></div>
           <div class="card-value" id="total-revenue">RM 0.00</div>
           <div class="card-note">Revenue summary</div>
+        </article>
+        <article class="card profit">
+          <div class="card-top"><span class="card-label">Profit</span><span class="card-icon" aria-hidden="true">↗</span></div>
+          <div class="card-value" id="profit">RM 0.00</div>
+          <div class="card-note">Total profit</div>
+        </article>
+        <article class="card loss">
+          <div class="card-top"><span class="card-label">Loss</span><span class="card-icon" aria-hidden="true">↘</span></div>
+          <div class="card-value" id="loss">RM 0.00</div>
+          <div class="card-note">Total loss</div>
+        </article>
+        <article class="card ads">
+          <div class="card-top"><span class="card-label">Ads Budget</span><span class="card-icon" aria-hidden="true">RM</span></div>
+          <div class="card-value" id="ads-budget">RM 0.00</div>
+          <div class="card-note">Advertising budget</div>
         </article>
       </div>
     </section>

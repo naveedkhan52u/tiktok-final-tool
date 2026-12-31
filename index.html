@@ -572,7 +572,8 @@
         ...row,
         productId: getProductIdsForOrder(row.adjustmentId),
         productName: getProductNamesForOrder(row.adjustmentId),
-        quantity: getQuantitiesForOrder(row.adjustmentId)
+        quantity: getQuantitiesForOrder(row.adjustmentId),
+        createdTime: getCreatedTimeForOrder(row.adjustmentId)
       }));
       applySettledFilters();
     }

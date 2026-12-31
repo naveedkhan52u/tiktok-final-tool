@@ -292,6 +292,14 @@
           <div class="upload-progress" id="with-settled-progress" hidden><div class="progress-track"><div class="progress-fill" id="with-settled-progress-fill"></div></div><div class="progress-caption"><span id="with-settled-progress-label">Preparing file…</span><span id="with-settled-progress-percent">0%</span></div></div>
         </article>
       </div>
+      <article class="ads-calculator-card">
+        <h3>Ads Budget Calculator</h3>
+        <div class="ads-calculator-fields">
+          <label>Per Day Ads Cost (RM)<input id="ads-daily-cost" type="number" min="0" step="0.01" value="0"></label>
+          <label>How Many Days<input id="ads-days" type="number" min="0" step="1" value="0"></label>
+          <label>Total Budget (RM)<output id="ads-total-budget">RM 0.00</output></label>
+        </div>
+      </article>
       <details class="table-dropdown" id="without-settled-dropdown">
         <summary>Table of without Settled Amount <span class="table-meta" id="without-settled-count"></span></summary>
         <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
@@ -826,13 +834,21 @@
     document.querySelectorAll(".column-filter").forEach(input => input.addEventListener("input", applyColumnFilters));
     installFilterClearButtons();
     function updateAdsBudget() {
-      const daily = Math.max(0, Number(document.getElementById("ads-daily-cost").value) || 0);
-      const days = Math.max(0, Math.floor(Number(document.getElementById("ads-days").value) || 0));
+      const dailyInput = document.getElementById("ads-daily-cost");
+      const daysInput = document.getElementById("ads-days");
+      const totalOutput = document.getElementById("ads-total-budget");
+      const cardOutput = document.getElementById("ads-budget");
+      if (!dailyInput || !daysInput || !totalOutput || !cardOutput) return;
+      const daily = Math.max(0, Number(dailyInput.value) || 0);
+      const days = Math.max(0, Math.floor(Number(daysInput.value) || 0));
       const total = daily * days;
-      document.getElementById("ads-total-budget").textContent = "RM " + total.toFixed(2);
-      document.getElementById("ads-budget").textContent = "RM " + total.toFixed(2);
+      totalOutput.textContent = "RM " + total.toFixed(2);
+      cardOutput.textContent = "RM " + total.toFixed(2);
     }
-    ["ads-daily-cost", "ads-days"].forEach(id => document.getElementById(id).addEventListener("input", updateAdsBudget));
+    ["ads-daily-cost", "ads-days"].forEach(id => {
+      const input = document.getElementById(id);
+      if (input) input.addEventListener("input", updateAdsBudget);
+    });
     updateAdsBudget();
 
     document.getElementById("without-settled-file").addEventListener("change", event => {

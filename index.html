@@ -133,6 +133,11 @@
     .table-title-row h2 { margin:0; font-size:15px; }
     .table-meta { color:#667085; font-size:11px; }
     .table-wrap { overflow-x:auto; overflow-y:auto; max-width:100%; max-height:620px; border-radius:8px; }
+    .master-table-wrap { max-height:390px; }
+    .master-filters { display:grid; grid-template-columns:repeat(4,minmax(150px,1fr)); gap:10px; margin:12px 0; }
+    .master-filters label { display:flex; flex-direction:column; gap:5px; color:#172033; font-size:12px; font-weight:600; }
+    .master-filters input { width:100%; min-width:0; padding:8px 9px; border:1px solid #c7cde0; border-radius:6px; background:#fff; color:#172033; font:inherit; font-size:12px; }
+    @media (max-width:700px) { .master-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .data-table thead th { position:sticky; top:0; z-index:2; }
     .data-table thead .filter-row th { top:37px; z-index:3; padding:6px; background:#eef2ff; }
     .column-filter { width:100%; min-width:90px; padding:7px 8px; border:1px solid #c7cde0; border-radius:6px; background:#fff; color:#172033; font:inherit; font-size:11px; outline:none; }
@@ -323,7 +328,13 @@
           <h2>Complete Live Record Data</h2>
           <span class="table-meta" id="complete-live-record-count">0 records</span>
         </div>
-        <div class="table-wrap">
+        <div class="master-filters" aria-label="Master table filters">
+          <label>Date <input id="master-filter-date" type="date"></label>
+          <label>Order / Adjustment ID <input id="master-filter-order" type="search" placeholder="Search order ID"></label>
+          <label>Product ID <input id="master-filter-product-id" type="search" placeholder="Search product ID"></label>
+          <label>Product Name <input id="master-filter-product-name" type="search" placeholder="Search product name"></label>
+        </div>
+        <div class="table-wrap master-table-wrap">
           <table class="data-table">
             <thead><tr><th>Order Created Date</th><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th></tr></thead>
             <tbody id="complete-live-record-body"></tbody>
@@ -570,7 +581,23 @@
       const panel = document.getElementById("complete-live-records");
       const body = document.getElementById("complete-live-record-body");
       body.replaceChildren();
-      allSettledRows.forEach(row => {
+      const dateFilter = document.getElementById("master-filter-date").value;
+      const orderFilter = document.getElementById("master-filter-order").value.trim().toLowerCase();
+      const idFilter = document.getElementById("master-filter-product-id").value.trim().toLowerCase();
+      const nameFilter = document.getElementById("master-filter-product-name").value.trim().toLowerCase();
+      const filteredRows = allSettledRows.filter(row => {
+        const dateText = String(row.createdTime ?? "");
+        let dateMatch = !dateFilter;
+        if (dateFilter) {
+          const parsed = Date.parse(dateText);
+          dateMatch = dateText.includes(dateFilter) || (!Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0,10) === dateFilter);
+        }
+        return dateMatch &&
+          String(row.adjustmentId ?? "").toLowerCase().includes(orderFilter) &&
+          String(row.productId ?? "").toLowerCase().includes(idFilter) &&
+          String(row.productName ?? "").toLowerCase().includes(nameFilter);
+      });
+      filteredRows.forEach(row => {
         const tr = document.createElement("tr");
         const values = [row.createdTime, row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees];
         const labels = ["Order Created Date", "Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees"];
@@ -609,7 +636,9 @@
         });
         body.appendChild(tr);
       });
-      document.getElementById("complete-live-record-count").textContent = allSettledRows.length + " records";
+      document.getElementById("complete-live-record-count").textContent = filteredRows.length + " records";
+      const uniqueOrders = new Set(allSettledRows.map(row => String(row.adjustmentId ?? "").trim()).filter(Boolean));
+      document.getElementById("total-orders").textContent = String(uniqueOrders.size);
       panel.hidden = allSettledRows.length === 0;
     }
 
@@ -752,6 +781,9 @@
       if (file) handleWithoutSettledFile(file);
     });
     document.querySelectorAll(".settled-column-filter").forEach(input => input.addEventListener("input", applySettledFilters));
+    ["master-filter-date", "master-filter-order", "master-filter-product-id", "master-filter-product-name"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderCompleteLiveRecords);
+    });
 
     document.getElementById("with-settled-file").addEventListener("change", event => {
       const file = event.target.files && event.target.files[0];

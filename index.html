@@ -289,11 +289,12 @@
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Order/Adjustment ID</th><th>Subtotal before discounts</th><th>Total Fees</th></tr>
+              <tr><th>Order/Adjustment ID</th><th>Product Name</th><th>Subtotal before discounts</th><th>Total Fees</th></tr>
               <tr class="filter-row">
                 <th><input class="column-filter settled-column-filter" data-filter="0" type="search" placeholder="Search ID" aria-label="Filter Order or Adjustment ID"></th>
-                <th><input class="column-filter settled-column-filter" data-filter="1" type="search" placeholder="Search Subtotal" aria-label="Filter Subtotal before discounts"></th>
-                <th><input class="column-filter settled-column-filter" data-filter="2" type="search" placeholder="Search Fees" aria-label="Filter Total Fees"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="1" type="search" placeholder="Search Product" aria-label="Filter Product Name"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="2" type="search" placeholder="Search Subtotal" aria-label="Filter Subtotal before discounts"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="3" type="search" placeholder="Search Fees" aria-label="Filter Total Fees"></th>
               </tr>
             </thead>
             <tbody id="with-settled-table-body"></tbody>
@@ -462,8 +463,28 @@
 
     let allSettledRows = [];
 
+    function normalizeOrderId(value) {
+      let id = String(value ?? "").trim();
+      // Excel sometimes converts integer IDs to a decimal-looking string.
+      if (/^\d+\.0+$/.test(id)) id = id.replace(/\.0+$/, "");
+      return id;
+    }
+
+    function getProductNamesForOrder(orderId) {
+      const targetId = normalizeOrderId(orderId);
+      if (!targetId) return "Product not found";
+      const names = [...new Set(allExtractedRows
+        .filter(row => normalizeOrderId(row.orderId) === targetId)
+        .map(row => String(row.productName ?? "").trim())
+        .filter(Boolean))];
+      return names.length ? names.join(" | ") : "Product not found";
+    }
+
     function renderSettledRows(data) {
-      allSettledRows = data;
+      allSettledRows = data.map(row => ({
+        ...row,
+        productName: getProductNamesForOrder(row.adjustmentId)
+      }));
       applySettledFilters();
     }
 
@@ -472,12 +493,12 @@
       body.replaceChildren();
       const filters = Array.from(document.querySelectorAll(".settled-column-filter")).map(input => input.value.trim().toLowerCase());
       const filtered = allSettledRows.filter(row => {
-        const values = [row.adjustmentId, row.subtotal, row.totalFees];
+        const values = [row.adjustmentId, row.productName, row.subtotal, row.totalFees];
         return values.every((value, index) => String(value ?? "").toLowerCase().includes(filters[index]));
       });
       filtered.forEach(row => {
         const tr = document.createElement("tr");
-        const values = [row.adjustmentId, row.subtotal, row.totalFees];
+        const values = [row.adjustmentId, row.productName, row.subtotal, row.totalFees];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
           const td = document.createElement("td");
@@ -491,8 +512,8 @@
           copy.type = "button";
           copy.className = "copy-cell";
           copy.textContent = "⧉";
-          copy.title = "Copy " + settledColumns[index].label;
-          copy.setAttribute("aria-label", "Copy " + settledColumns[index].label);
+          copy.title = "Copy " + (["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"][index]);
+          copy.setAttribute("aria-label", "Copy " + (["Order/Adjustment ID", "Product Name", "Subtotal before discounts", "Total Fees"][index]));
           copy.addEventListener("click", async () => {
             try {
               await navigator.clipboard.writeText(fullText);

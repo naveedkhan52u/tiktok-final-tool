@@ -613,7 +613,7 @@
             if (card.label === "Total Profit") cardFormula = `SUM(J13:J${lastRow})`;
             else if (card.label === "Total Loss") cardFormula = `SUM(K13:K${lastRow})`;
             else if (card.label === "Ads Budget") cardFormula = "C9*E9";
-            else if (card.label === "Total Revenue") cardFormula = `SUM(H13:H${lastRow})-SUM(K13:K${lastRow})-E8`;
+            else if (card.label === "Total Revenue") cardFormula = `SUM(H13:H${lastRow})-SUM(K13:K${lastRow})-E7`;
           }
           setCell(valueAddress,card.value || "",cardValueStyle(card.color),cardFormula);
           ws["!merges"].push({s:{r:group.label,c:startCol},e:{r:group.label,c:endCol}},{s:{r:group.value,c:startCol},e:{r:group.value,c:endCol}});

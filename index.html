@@ -194,8 +194,12 @@
     .table-dropdown[open] > summary::after { content:"−"; }
     .table-dropdown .table-panel { margin:0; border:0; border-top:1px solid #e3e7ef; border-radius:0; }
     .table-export-row { display:flex; justify-content:flex-end; padding:12px 14px 0; }
-    .download-table-btn { border:0; border-radius:8px; padding:9px 15px; background:#2563eb; color:#fff; font-weight:750; cursor:pointer; }
-    .download-table-btn:hover { background:#1d4ed8; }
+    .download-table-btn { display:inline-flex; align-items:center; justify-content:center; gap:9px; border:1px solid #1d4ed8; border-radius:9px; padding:10px 16px; background:linear-gradient(135deg,#2563eb,#1e40af); color:#fff; font-weight:750; font-size:13px; letter-spacing:.1px; cursor:pointer; box-shadow:0 3px 8px rgba(37,99,235,.2); transition:transform .15s ease,box-shadow .15s ease,background .15s ease; }
+    .download-table-btn svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+    .download-table-btn:hover { background:linear-gradient(135deg,#1d4ed8,#1e3a8a); box-shadow:0 5px 12px rgba(37,99,235,.28); transform:translateY(-1px); }
+    .download-table-btn:focus-visible { outline:3px solid #93c5fd; outline-offset:2px; }
+    .master-download-btn { margin-left:auto; }
+    @media(max-width:640px) { .master-download-btn { margin:10px 0 0; width:100%; } }
   
     /* Keep settled-table headers aligned with their corresponding data columns. */
     #with-settled-results .data-table { width:100%; min-width:900px; table-layout:fixed; }
@@ -306,7 +310,7 @@
       <details class="table-dropdown" id="without-settled-dropdown">
         <summary>Table of without Settled Amount <span class="table-meta" id="without-settled-count"></span></summary>
         <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
-        <div class="table-export-row"><button type="button" class="download-table-btn" onclick="downloadStyledTable('without-settled-table-body','without-settled-table','Table-without-Settled-Amount.xls')">Download Table</button></div>
+        <div class="table-export-row"><button type="button" class="download-table-btn" onclick="downloadStyledTable('without-settled-table-body','without-settled-table','Table-without-Settled-Amount.xls')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg><span>Download Excel</span></button></div>
         <div class="table-wrap">
           <table class="data-table" id="without-settled-table">
             <thead>
@@ -328,7 +332,7 @@
       <details class="table-dropdown" id="with-settled-dropdown">
         <summary>Table of Including settled amount <span class="table-meta" id="with-settled-count"></span></summary>
         <section class="table-panel" id="with-settled-results" hidden aria-live="polite">
-        <div class="table-export-row"><button type="button" class="download-table-btn" onclick="downloadStyledTable('with-settled-table-body','with-settled-table','Table-Including-Settled-Amount.xls')">Download Table</button></div>
+        <div class="table-export-row"><button type="button" class="download-table-btn" onclick="downloadStyledTable('with-settled-table-body','with-settled-table','Table-Including-Settled-Amount.xls')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg><span>Download Excel</span></button></div>
         <div class="table-wrap">
           <table class="data-table" id="with-settled-table">
             <thead>
@@ -350,6 +354,7 @@
         <div class="table-title-row">
           <h2>Complete Live Record Data</h2>
           <span class="table-meta" id="complete-live-record-count">0 records</span>
+          <button type="button" class="download-table-btn master-download-btn" onclick="downloadMasterWorkbook()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg><span>Download Master Excel</span></button>
         </div>
         <div class="master-filters" aria-label="Master table filters">
           <label>Date <input id="master-filter-date" type="date"></label>
@@ -540,6 +545,45 @@
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+    }
+
+    function downloadMasterWorkbook() {
+      const headers = ["Order Created Date","Order/Adjustment ID","Product ID","Product Name","Quantity","Subtotal before discounts","Total Fees","Products Revenue","Purchased Price","Profit","Loss"];
+      const cardRows = [
+        ["Performance Summary","Value"],
+        ["Total Orders", document.getElementById("total-orders")?.textContent || "0"],
+        ["Total Order Amount", document.getElementById("total-order-amount")?.textContent || "RM 0.00"],
+        ["Total Commission", document.getElementById("total-commission")?.textContent || "RM 0.00"],
+        ["Profit", document.getElementById("profit")?.textContent || "RM 0.00"],
+        ["Loss", document.getElementById("loss")?.textContent || "RM 0.00"],
+        ["Ads Budget", document.getElementById("ads-budget")?.textContent || "RM 0.00"],
+        ["Total Revenue", document.getElementById("total-revenue")?.textContent || "RM 0.00"],
+        ["Per Day Ads Cost", "RM " + (Number(document.getElementById("ads-daily-cost")?.value) || 0).toFixed(2)],
+        ["Ads Days", document.getElementById("ads-days")?.value || "0"],
+        [],
+        ["Complete Live Record Data"],
+        headers
+      ];
+      const records = allSettledRows.map(row => [
+        row.createdTime ?? "", row.adjustmentId ?? "", row.productId ?? "", row.productName ?? "",
+        row.quantity ?? "", row.subtotal ?? "", row.totalFees ?? "",
+        "RM " + (parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees))).toFixed(2),
+        "0","0","0"
+      ]);
+      const esc = value => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+      const summaryHtml = cardRows.map((row,index) => {
+        if (!row.length) return '<tr><td colspan="2" style="height:10px;border:0;"></td></tr>';
+        if (row.length === 1) return '<tr><th colspan="2" style="background:#263b63;color:#fff;font-weight:bold;border:1px solid #111827;padding:9px;text-align:left;">'+esc(row[0])+'</th></tr>';
+        const isHeader = index === 0;
+        return '<tr><'+(isHeader?'th':'td')+' style="background:'+(isHeader?'#263b63':'#f3f6fb')+';color:'+(isHeader?'#fff':'#1f2937')+';font-weight:'+(isHeader?'bold':'normal')+';border:1px solid #6b7280;padding:8px;">'+esc(row[0])+'</'+(isHeader?'th':'td')+'><'+(isHeader?'th':'td')+' style="background:'+(isHeader?'#263b63':'#fff')+';color:'+(isHeader?'#fff':'#1f2937')+';font-weight:'+(isHeader?'bold':'normal')+';border:1px solid #6b7280;padding:8px;">'+esc(row[1])+'</'+(isHeader?'th':'td')+'></tr>';
+      }).join("");
+      const tableHeader = headers.map(h=>'<th style="background:#263b63;color:#fff;font-weight:bold;border:1px solid #111827;padding:9px;text-align:center;">'+esc(h)+'</th>').join("");
+      const tableBody = records.map(row=>'<tr>'+row.map(value=>'<td style="border:1px solid #6b7280;padding:7px;mso-number-format:\\@;">'+esc(value)+'</td>').join("")+'</tr>').join("");
+      const html = '<html><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;margin-bottom:18px;">'+summaryHtml+'</table><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;"><thead><tr>'+tableHeader+'</tr></thead><tbody>'+tableBody+'</tbody></table></body></html>';
+      const blob = new Blob(['\\ufeff',html],{type:"application/vnd.ms-excel;charset=utf-8;"});
+      const url=URL.createObjectURL(blob); const link=document.createElement("a");
+      link.href=url; link.download="Complete-Live-Record-Data-and-Summary.xls";
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
     }
 
     function applyColumnFilters() {

@@ -281,6 +281,25 @@
           </table>
         </div>
       </section>
+      <section class="table-panel" id="with-settled-results" hidden aria-live="polite">
+        <div class="table-title-row">
+          <h2>Live Preview of Extracted Settled Amount Data</h2>
+          <span class="table-meta" id="with-settled-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Order/Adjustment ID</th><th>Subtotal before discounts</th><th>Total Fees</th></tr>
+              <tr class="filter-row">
+                <th><input class="column-filter settled-column-filter" data-filter="0" type="search" placeholder="Search ID" aria-label="Filter Order or Adjustment ID"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="1" type="search" placeholder="Search Subtotal" aria-label="Filter Subtotal before discounts"></th>
+                <th><input class="column-filter settled-column-filter" data-filter="2" type="search" placeholder="Search Fees" aria-label="Filter Total Fees"></th>
+              </tr>
+            </thead>
+            <tbody id="with-settled-table-body"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
 
     <section class="workspace" aria-label="Tool setup">
@@ -305,6 +324,12 @@
       { key: "skuPrice", label: "SKU Unit Original Price", aliases: ["sku unit original price", "sku unit original price (rm)", "sku unit original price(rm)", "unit original price"] }
     ];
 
+    const settledColumns = [
+      { key: "adjustmentId", label: "Order/Adjustment ID", aliases: ["order/adjustment id", "order / adjustment id", "order adjustment id", "order id", "adjustment id", "orderid"] },
+      { key: "subtotal", label: "Subtotal before discounts", aliases: ["subtotal before discounts", "subtotal before discount", "subtotal before discounts (rm)", "subtotal"] },
+      { key: "totalFees", label: "Total Fees", aliases: ["total fees", "total fees (rm)", "total fee", "fees"] }
+    ];
+
     const normalizeHeader = value => String(value ?? "").trim().toLowerCase().replace(/[_\-]+/g, " ").replace(/\s+/g, " ");
 
     function findHeaderRow(rows) {
@@ -316,19 +341,26 @@
       return -1;
     }
 
-    function mapRows(rows) {
-      const headerIndex = findHeaderRow(rows);
-      if (headerIndex < 0) throw new Error("Could not find the required column headers. Please upload a file containing the TikTok Shop export headers.");
+    function mapRowsForColumns(rows, columns, minimumMatches) {
+      let headerIndex = -1;
+      for (let i = 0; i < Math.min(rows.length, 40); i++) {
+        const normalized = (rows[i] || []).map(normalizeHeader);
+        const matches = columns.filter(col => normalized.some(cell => col.aliases.includes(cell))).length;
+        if (matches >= minimumMatches) { headerIndex = i; break; }
+      }
+      if (headerIndex < 0) throw new Error("Could not find the required column headers in this file.");
       const headers = (rows[headerIndex] || []).map(normalizeHeader);
       const indexes = {};
-      requiredColumns.forEach(col => {
-        indexes[col.key] = headers.findIndex(header => col.aliases.includes(header));
-      });
-      const missing = requiredColumns.filter(col => indexes[col.key] < 0);
+      columns.forEach(col => { indexes[col.key] = headers.findIndex(header => col.aliases.includes(header)); });
+      const missing = columns.filter(col => indexes[col.key] < 0);
       if (missing.length) throw new Error("Missing columns: " + missing.map(col => col.label).join(", "));
       return rows.slice(headerIndex + 1)
         .filter(row => row && row.some(cell => String(cell ?? "").trim() !== ""))
-        .map(row => Object.fromEntries(requiredColumns.map(col => [col.key, row[indexes[col.key]] ?? ""])));
+        .map(row => Object.fromEntries(columns.map(col => [col.key, row[indexes[col.key]] ?? ""])));
+    }
+
+    function mapRows(rows) {
+      return mapRowsForColumns(rows, requiredColumns, 4);
     }
 
     async function readExcelOrCsv(file) {
@@ -428,6 +460,89 @@
       document.getElementById("without-settled-results").hidden = false;
     }
 
+    let allSettledRows = [];
+
+    function renderSettledRows(data) {
+      allSettledRows = data;
+      applySettledFilters();
+    }
+
+    function applySettledFilters() {
+      const body = document.getElementById("with-settled-table-body");
+      body.replaceChildren();
+      const filters = Array.from(document.querySelectorAll(".settled-column-filter")).map(input => input.value.trim().toLowerCase());
+      const filtered = allSettledRows.filter(row => {
+        const values = [row.adjustmentId, row.subtotal, row.totalFees];
+        return values.every((value, index) => String(value ?? "").toLowerCase().includes(filters[index]));
+      });
+      filtered.forEach(row => {
+        const tr = document.createElement("tr");
+        const values = [row.adjustmentId, row.subtotal, row.totalFees];
+        values.forEach((value, index) => {
+          const fullText = value == null ? "" : String(value);
+          const td = document.createElement("td");
+          const wrap = document.createElement("div");
+          wrap.className = "cell-content";
+          const span = document.createElement("span");
+          span.className = "cell-value";
+          span.textContent = fullText;
+          span.title = fullText;
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "copy-cell";
+          copy.textContent = "⧉";
+          copy.title = "Copy " + settledColumns[index].label;
+          copy.setAttribute("aria-label", "Copy " + settledColumns[index].label);
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(fullText);
+            } catch {
+              const helper = document.createElement("textarea");
+              helper.value = fullText;
+              document.body.appendChild(helper);
+              helper.select();
+              document.execCommand("copy");
+              helper.remove();
+            }
+            copy.textContent = "✓";
+            copy.classList.add("copied");
+            setTimeout(() => { copy.textContent = "⧉"; copy.classList.remove("copied"); }, 1200);
+          });
+          wrap.append(span, copy);
+          td.appendChild(wrap);
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      document.getElementById("with-settled-count").textContent = filtered.length + " of " + allSettledRows.length + " rows";
+      document.getElementById("with-settled-results").hidden = false;
+    }
+
+    async function handleWithSettledFile(file) {
+      const status = document.getElementById("with-settled-status");
+      const results = document.getElementById("with-settled-results");
+      const progress = simulateProgress("with-settled");
+      status.classList.remove("error-text");
+      status.textContent = "Selected: " + file.name;
+      results.hidden = true;
+      try {
+        const ext = file.name.split(".").pop().toLowerCase();
+        let rows;
+        if (["xlsx", "xls", "csv"].includes(ext)) rows = await readExcelOrCsv(file);
+        else if (ext === "docx") rows = await readDocx(file);
+        else if (ext === "pdf") rows = await readPdf(file);
+        else throw new Error("Unsupported file type. Choose XLSX, XLS, CSV, DOCX or PDF.");
+        const extracted = mapRowsForColumns(rows, settledColumns, 2);
+        renderSettledRows(extracted);
+        progress.finish("Processing complete");
+        status.textContent = "Successfully extracted " + extracted.length + " rows from " + file.name;
+      } catch (error) {
+        progress.fail();
+        status.classList.add("error-text");
+        status.textContent = error.message || "Could not read this file.";
+      }
+    }
+
     function setUploadProgress(prefix, percent, label, visible = true) {
       const panel = document.getElementById(prefix + "-progress");
       const fill = document.getElementById(prefix + "-progress-fill");
@@ -489,18 +604,11 @@
       const file = event.target.files && event.target.files[0];
       if (file) handleWithoutSettledFile(file);
     });
+    document.querySelectorAll(".settled-column-filter").forEach(input => input.addEventListener("input", applySettledFilters));
+
     document.getElementById("with-settled-file").addEventListener("change", event => {
       const file = event.target.files && event.target.files[0];
-      const status = document.getElementById("with-settled-status");
-      status.classList.remove("error-text");
-      const progress = document.getElementById("with-settled-progress");
-      progress.hidden = !file;
-      if (file) {
-        document.getElementById("with-settled-progress-fill").style.width = "100%";
-        document.getElementById("with-settled-progress-label").textContent = "File selected — extraction not enabled yet";
-        document.getElementById("with-settled-progress-percent").textContent = "100%";
-        status.textContent = "Selected: " + file.name + " (settled-amount extraction will be added next).";
-      } else status.textContent = "";
+      if (file) handleWithSettledFile(file);
     });
   </script>
 </body>

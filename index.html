@@ -500,8 +500,10 @@
     function updateSummaryCards() {
       const subtotal = allSettledRows.reduce((sum, row) => sum + parseMoney(row.subtotal), 0);
       const fees = allSettledRows.reduce((sum, row) => sum + Math.abs(parseMoney(row.totalFees)), 0);
+      const productsRevenue = allSettledRows.reduce((sum, row) => sum + (parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees))), 0);
       document.getElementById("total-order-amount").textContent = "RM " + subtotal.toFixed(2);
       document.getElementById("total-commission").textContent = "RM " + fees.toFixed(2);
+      document.getElementById("total-revenue").textContent = "RM " + productsRevenue.toFixed(2);
       updateAdsBudget();
     }
 
@@ -667,27 +669,31 @@
           span.className = "cell-value";
           span.textContent = fullText;
           span.title = fullText;
-          const copy = document.createElement("button");
-          copy.type = "button";
-          copy.className = "copy-cell";
-          copy.textContent = "⧉";
-          copy.title = "Copy " + labels[index];
-          copy.setAttribute("aria-label", "Copy " + labels[index]);
-          copy.addEventListener("click", async () => {
-            try { await navigator.clipboard.writeText(fullText); }
-            catch {
-              const helper = document.createElement("textarea");
-              helper.value = fullText;
-              document.body.appendChild(helper);
-              helper.select();
-              document.execCommand("copy");
-              helper.remove();
-            }
-            copy.textContent = "✓";
-            copy.classList.add("copied");
-            setTimeout(() => { copy.textContent = "⧉"; copy.classList.remove("copied"); }, 1200);
-          });
-          wrap.append(span, copy);
+          wrap.appendChild(span);
+          // Keep copy icons only for the first four master-table columns.
+          if (index < 4) {
+            const copy = document.createElement("button");
+            copy.type = "button";
+            copy.className = "copy-cell";
+            copy.textContent = "⧉";
+            copy.title = "Copy " + labels[index];
+            copy.setAttribute("aria-label", "Copy " + labels[index]);
+            copy.addEventListener("click", async () => {
+              try { await navigator.clipboard.writeText(fullText); }
+              catch {
+                const helper = document.createElement("textarea");
+                helper.value = fullText;
+                document.body.appendChild(helper);
+                helper.select();
+                document.execCommand("copy");
+                helper.remove();
+              }
+              copy.textContent = "✓";
+              copy.classList.add("copied");
+              setTimeout(() => { copy.textContent = "⧉"; copy.classList.remove("copied"); }, 1200);
+            });
+            wrap.appendChild(copy);
+          }
           td.appendChild(wrap);
           tr.appendChild(td);
         });

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101828">
   <title>TikTok Shop Analytics | Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -115,7 +118,21 @@
       display: inline-flex; align-items: center; justify-content: center;
       margin-top: 1px; padding: 5px 9px; border-radius: 6px;
       background: #263b80; color: #fff; font-size: 9px; font-weight: 650;
+      cursor: pointer;
     }
+    .upload-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .upload-status { margin-top: 7px; min-height: 14px; color: #344054; font-size: 10px; overflow-wrap: anywhere; }
+    .table-panel { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+    .table-panel[hidden] { display: none; }
+    .table-title-row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+    .table-title-row h2 { margin:0; font-size:15px; }
+    .table-meta { color:#667085; font-size:11px; }
+    .table-wrap { overflow:auto; max-width:100%; }
+    .data-table { width:100%; border-collapse:collapse; min-width:680px; font-size:12px; }
+    .data-table th { padding:11px 10px; background:#172033; color:#fff; text-align:left; white-space:nowrap; }
+    .data-table td { padding:10px; border-bottom:1px solid #eaecf0; color:#344054; white-space:nowrap; }
+    .data-table tbody tr:nth-child(even) { background:#f8faff; }
+    .error-text { color:#b42318; }
     .workspace {
       margin-top: 25px; padding: 22px; border: 1px solid var(--line);
       border-radius: 16px; background: var(--surface);
@@ -207,19 +224,35 @@
           <h3>Upload without Settled Amount</h3>
           <div class="upload-dropzone">
             <span class="upload-symbol" aria-hidden="true">⇧</span>
-            <span class="upload-prompt">Select or drag your TikTok Shop export file here</span>
-            <span class="upload-action">Choose File</span>
+            <span class="upload-prompt">Excel, CSV, DOCX or PDF files</span>
+            <label class="upload-action" for="without-settled-file">Choose File</label>
+            <input class="upload-input" id="without-settled-file" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf">
           </div>
+          <div class="upload-status" id="without-settled-status" aria-live="polite"></div>
         </article>
         <article class="upload-card">
           <h3>Upload Sheet Including settled amount</h3>
           <div class="upload-dropzone">
             <span class="upload-symbol" aria-hidden="true">⇧</span>
-            <span class="upload-prompt">Select or drag your TikTok Shop export file here</span>
-            <span class="upload-action">Choose File</span>
+            <span class="upload-prompt">Excel, CSV, DOCX or PDF files</span>
+            <label class="upload-action" for="with-settled-file">Choose File</label>
+            <input class="upload-input" id="with-settled-file" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf">
           </div>
+          <div class="upload-status" id="with-settled-status" aria-live="polite"></div>
         </article>
       </div>
+      <section class="table-panel" id="without-settled-results" hidden aria-live="polite">
+        <div class="table-title-row">
+          <h2>Extracted Order Data — Without Settled Amount</h2>
+          <span class="table-meta" id="without-settled-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Order ID</th><th>Order Status</th><th>SKU ID</th><th>Product Name</th><th>Quantity</th><th>SKU Unit Original Price</th></tr></thead>
+            <tbody id="without-settled-table-body"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
 
     <section class="workspace" aria-label="Tool setup">
@@ -229,5 +262,132 @@
   </main>
 
   <footer>TikTok Shop Tool · Dashboard</footer>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const requiredColumns = [
+      { key: "orderId", label: "Order ID", aliases: ["order id", "orderid"] },
+      { key: "orderStatus", label: "Order Status", aliases: ["order status", "orderstatus", "status"] },
+      { key: "skuId", label: "SKU ID", aliases: ["sku id", "skuid", "seller sku"] },
+      { key: "productName", label: "Product Name", aliases: ["product name", "productname", "product"] },
+      { key: "quantity", label: "Quantity", aliases: ["quantity", "qty"] },
+      { key: "skuPrice", label: "SKU Unit Original Price", aliases: ["sku unit original price", "sku unit original price (rm)", "sku unit original price(rm)", "unit original price"] }
+    ];
+
+    const normalizeHeader = value => String(value ?? "").trim().toLowerCase().replace(/[_\-]+/g, " ").replace(/\s+/g, " ");
+
+    function findHeaderRow(rows) {
+      for (let i = 0; i < Math.min(rows.length, 40); i++) {
+        const normalized = (rows[i] || []).map(normalizeHeader);
+        const matches = requiredColumns.filter(col => normalized.some(cell => col.aliases.includes(cell))).length;
+        if (matches >= 4) return i;
+      }
+      return -1;
+    }
+
+    function mapRows(rows) {
+      const headerIndex = findHeaderRow(rows);
+      if (headerIndex < 0) throw new Error("Could not find the required column headers. Please upload a file containing the TikTok Shop export headers.");
+      const headers = (rows[headerIndex] || []).map(normalizeHeader);
+      const indexes = {};
+      requiredColumns.forEach(col => {
+        indexes[col.key] = headers.findIndex(header => col.aliases.includes(header));
+      });
+      const missing = requiredColumns.filter(col => indexes[col.key] < 0);
+      if (missing.length) throw new Error("Missing columns: " + missing.map(col => col.label).join(", "));
+      return rows.slice(headerIndex + 1)
+        .filter(row => row && row.some(cell => String(cell ?? "").trim() !== ""))
+        .map(row => Object.fromEntries(requiredColumns.map(col => [col.key, row[indexes[col.key]] ?? ""])));
+    }
+
+    async function readExcelOrCsv(file) {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array" });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      return XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+    }
+
+    async function readDocx(file) {
+      const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      const doc = new DOMParser().parseFromString(result.value, "text/html");
+      const rows = [];
+      doc.querySelectorAll("table tr").forEach(tr => rows.push(Array.from(tr.querySelectorAll("th,td")).map(cell => cell.textContent.trim())));
+      if (rows.length) return rows;
+      return doc.body.innerText.split(/\r?\n/).map(line => line.split(/\t|\s{2,}/).map(v => v.trim()));
+    }
+
+    async function readPdf(file) {
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const rows = [];
+      for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const lines = new Map();
+        content.items.forEach(item => {
+          const y = Math.round(item.transform[5]);
+          if (!lines.has(y)) lines.set(y, []);
+          lines.get(y).push({ x: item.transform[4], text: item.str });
+        });
+        [...lines.keys()].sort((a,b) => b-a).forEach(y => {
+          const line = lines.get(y).sort((a,b) => a.x-b.x).map(item => item.text.trim()).filter(Boolean);
+          if (line.length) rows.push(line);
+        });
+      }
+      return rows;
+    }
+
+    function renderExtractedRows(data) {
+      const body = document.getElementById("without-settled-table-body");
+      body.replaceChildren();
+      data.forEach(row => {
+        const tr = document.createElement("tr");
+        const values = [row.orderId, row.orderStatus, row.skuId, row.productName, row.quantity, row.skuPrice];
+        values.forEach(value => {
+          const td = document.createElement("td");
+          td.textContent = value == null ? "" : String(value);
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      document.getElementById("without-settled-count").textContent = data.length + " rows";
+      document.getElementById("without-settled-results").hidden = false;
+    }
+
+    async function handleWithoutSettledFile(file) {
+      const status = document.getElementById("without-settled-status");
+      const results = document.getElementById("without-settled-results");
+      status.classList.remove("error-text");
+      status.textContent = "Reading " + file.name + "…";
+      results.hidden = true;
+      try {
+        const ext = file.name.split(".").pop().toLowerCase();
+        let rows;
+        if (["xlsx", "xls", "csv"].includes(ext)) rows = await readExcelOrCsv(file);
+        else if (ext === "docx") rows = await readDocx(file);
+        else if (ext === "pdf") rows = await readPdf(file);
+        else throw new Error("Unsupported file type. Choose XLSX, XLS, CSV, DOCX or PDF.");
+        const extracted = mapRows(rows);
+        renderExtractedRows(extracted);
+        status.textContent = "Successfully extracted " + extracted.length + " rows from " + file.name;
+      } catch (error) {
+        status.classList.add("error-text");
+        status.textContent = error.message || "Could not read this file.";
+      }
+    }
+
+    document.getElementById("without-settled-file").addEventListener("change", event => {
+      const file = event.target.files && event.target.files[0];
+      if (file) handleWithoutSettledFile(file);
+    });
+    document.getElementById("with-settled-file").addEventListener("change", event => {
+      const file = event.target.files && event.target.files[0];
+      const status = document.getElementById("with-settled-status");
+      status.classList.remove("error-text");
+      status.textContent = file ? "Selected: " + file.name + " (settled-amount extraction will be added next)." : "";
+    });
+  </script>
 </body>
 </html>

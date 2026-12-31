@@ -549,20 +549,14 @@
 
     function downloadMasterWorkbook() {
       const headers = ["Order Created Date","Order/Adjustment ID","Product ID","Product Name","Quantity","Subtotal before discounts","Total Fees","Products Revenue","Purchased Price","Profit","Loss"];
-      const cardRows = [
-        ["Performance Summary","Value"],
-        ["Total Orders", document.getElementById("total-orders")?.textContent || "0"],
-        ["Total Order Amount", document.getElementById("total-order-amount")?.textContent || "RM 0.00"],
-        ["Total Commission", document.getElementById("total-commission")?.textContent || "RM 0.00"],
-        ["Profit", document.getElementById("profit")?.textContent || "RM 0.00"],
-        ["Loss", document.getElementById("loss")?.textContent || "RM 0.00"],
-        ["Ads Budget", document.getElementById("ads-budget")?.textContent || "RM 0.00"],
-        ["Total Revenue", document.getElementById("total-revenue")?.textContent || "RM 0.00"],
-        ["Per Day Ads Cost", "RM " + (Number(document.getElementById("ads-daily-cost")?.value) || 0).toFixed(2)],
-        ["Ads Days", document.getElementById("ads-days")?.value || "0"],
-        [],
-        ["Complete Live Record Data"],
-        headers
+      const cards = [
+        {label:"Total Orders",value:document.getElementById("total-orders")?.textContent || "0",color:"#2563eb"},
+        {label:"Total Order Amount",value:document.getElementById("total-order-amount")?.textContent || "RM 0.00",color:"#0f9d8a"},
+        {label:"Total Commission",value:document.getElementById("total-commission")?.textContent || "RM 0.00",color:"#ea7b24"},
+        {label:"Profit",value:document.getElementById("profit")?.textContent || "RM 0.00",color:"#16865d"},
+        {label:"Loss",value:document.getElementById("loss")?.textContent || "RM 0.00",color:"#d9485f"},
+        {label:"Ads Budget",value:document.getElementById("ads-budget")?.textContent || "RM 0.00",color:"#4657bd"},
+        {label:"Total Revenue",value:document.getElementById("total-revenue")?.textContent || "RM 0.00",color:"#7546c8"}
       ];
       const records = allSettledRows.map(row => [
         row.createdTime ?? "", row.adjustmentId ?? "", row.productId ?? "", row.productName ?? "",
@@ -571,15 +565,32 @@
         "0","0","0"
       ]);
       const esc = value => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-      const summaryHtml = cardRows.map((row,index) => {
-        if (!row.length) return '<tr><td colspan="2" style="height:10px;border:0;"></td></tr>';
-        if (row.length === 1) return '<tr><th colspan="2" style="background:#263b63;color:#fff;font-weight:bold;border:1px solid #111827;padding:9px;text-align:left;">'+esc(row[0])+'</th></tr>';
-        const isHeader = index === 0;
-        return '<tr><'+(isHeader?'th':'td')+' style="background:'+(isHeader?'#263b63':'#f3f6fb')+';color:'+(isHeader?'#fff':'#1f2937')+';font-weight:'+(isHeader?'bold':'normal')+';border:1px solid #6b7280;padding:8px;">'+esc(row[0])+'</'+(isHeader?'th':'td')+'><'+(isHeader?'th':'td')+' style="background:'+(isHeader?'#263b63':'#fff')+';color:'+(isHeader?'#fff':'#1f2937')+';font-weight:'+(isHeader?'bold':'normal')+';border:1px solid #6b7280;padding:8px;">'+esc(row[1])+'</'+(isHeader?'th':'td')+'></tr>';
-      }).join("");
-      const tableHeader = headers.map(h=>'<th style="background:#263b63;color:#fff;font-weight:bold;border:1px solid #111827;padding:9px;text-align:center;">'+esc(h)+'</th>').join("");
-      const tableBody = records.map(row=>'<tr>'+row.map(value=>'<td style="border:1px solid #6b7280;padding:7px;mso-number-format:\\@;">'+esc(value)+'</td>').join("")+'</tr>').join("");
-      const html = '<html><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;margin-bottom:18px;">'+summaryHtml+'</table><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;"><thead><tr>'+tableHeader+'</tr></thead><tbody>'+tableBody+'</tbody></table></body></html>';
+      const cardCells = cards.map(card =>
+        '<td width="25%" height="34" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:11pt;font-weight:bold;text-align:center;vertical-align:bottom;padding:12px 8px 5px;border:2px solid #ffffff;">'+esc(card.label)+'</td>'
+      );
+      const valueCells = cards.map(card =>
+        '<td width="25%" height="62" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:19pt;font-weight:bold;text-align:center;vertical-align:top;padding:5px 8px 14px;border:2px solid #ffffff;">'+esc(card.value)+'</td>'
+      );
+      while (cardCells.length < 8) {
+        cardCells.push('<td width="25%" style="background:#eef2f7;border:2px solid #ffffff;">&nbsp;</td>');
+        valueCells.push('<td width="25%" style="background:#eef2f7;border:2px solid #ffffff;">&nbsp;</td>');
+      }
+      const cardRows = '<tr>'+cardCells.slice(0,4).join("")+'</tr><tr>'+valueCells.slice(0,4).join("")+'</tr><tr>'+cardCells.slice(4,8).join("")+'</tr><tr>'+valueCells.slice(4,8).join("")+'</tr>';
+      const dailyCost = "RM " + (Number(document.getElementById("ads-daily-cost")?.value) || 0).toFixed(2);
+      const adsDays = document.getElementById("ads-days")?.value || "0";
+      const tableHeader = headers.map(h=>'<th style="background:#172b4d;color:#ffffff;font-weight:bold;border:1px solid #aab4c4;padding:10px;text-align:center;">'+esc(h)+'</th>').join("");
+      const tableBody = records.map((row,index)=>'<tr>'+row.map(value=>'<td style="background:'+(index%2===0?'#ffffff':'#f1f5f9')+';color:#263445;border:1px solid #cbd5e1;padding:8px;mso-number-format:\\@;">'+esc(value)+'</td>').join("")+'</tr>').join("");
+      const html = '<html><head><meta charset="UTF-8"></head><body>'+
+        '<h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:0 0 12px;">TikTok Shop Performance Summary</h2>'+
+        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;margin-bottom:14px;">'+cardRows+'</table>'+
+        '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;margin-bottom:22px;"><tr>'+
+        '<td style="background:#e8eef9;color:#263445;font-weight:bold;border:1px solid #cbd5e1;padding:9px 12px;">Per Day Ads Cost</td>'+
+        '<td style="background:#ffffff;color:#172033;border:1px solid #cbd5e1;padding:9px 16px;">'+esc(dailyCost)+'</td>'+
+        '<td style="background:#e8eef9;color:#263445;font-weight:bold;border:1px solid #cbd5e1;padding:9px 12px;">Ads Days</td>'+
+        '<td style="background:#ffffff;color:#172033;border:1px solid #cbd5e1;padding:9px 16px;">'+esc(adsDays)+'</td></tr></table>'+
+        '<h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:18px 0 10px;">Complete Live Record Data</h2>'+
+        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:9pt;"><thead><tr>'+tableHeader+'</tr></thead><tbody>'+tableBody+'</tbody></table>'+
+        '</body></html>';
       const blob = new Blob(['\\ufeff',html],{type:"application/vnd.ms-excel;charset=utf-8;"});
       const url=URL.createObjectURL(blob); const link=document.createElement("a");
       link.href=url; link.download="Complete-Live-Record-Data-and-Summary.xls";

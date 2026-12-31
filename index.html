@@ -553,7 +553,8 @@
       allSettledRows = data.map(row => ({
         ...row,
         productId: getProductIdsForOrder(row.adjustmentId),
-        productName: getProductNamesForOrder(row.adjustmentId)
+        productName: getProductNamesForOrder(row.adjustmentId),
+        quantity: getQuantitiesForOrder(row.adjustmentId)
       }));
       applySettledFilters();
     }

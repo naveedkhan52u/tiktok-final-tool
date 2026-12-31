@@ -127,7 +127,11 @@
     .table-title-row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
     .table-title-row h2 { margin:0; font-size:15px; }
     .table-meta { color:#667085; font-size:11px; }
-    .table-wrap { overflow:auto; max-width:100%; }
+    .table-wrap { overflow-x:auto; overflow-y:auto; max-width:100%; max-height:620px; border-radius:8px; }
+    .data-table thead th { position:sticky; top:0; z-index:2; }
+    .data-table thead .filter-row th { top:37px; z-index:3; padding:6px; background:#eef2ff; }
+    .column-filter { width:100%; min-width:90px; padding:7px 8px; border:1px solid #c7cde0; border-radius:6px; background:#fff; color:#172033; font:inherit; font-size:11px; outline:none; }
+    .column-filter:focus { border-color:#667eea; box-shadow:0 0 0 2px rgba(102,126,234,.12); }
     .data-table { width:100%; border-collapse:collapse; min-width:760px; font-size:12px; }
     .data-table th, .data-table td { border:1px solid #cfd5df; padding:9px 8px; vertical-align:middle; }
     .data-table th { background:#172033; color:#fff; text-align:left; white-space:nowrap; }
@@ -255,7 +259,17 @@
         </div>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Order ID</th><th>Order Status</th><th>SKU ID</th><th>Product Name</th><th>Quantity</th><th>SKU Unit Original Price</th></tr></thead>
+            <thead>
+              <tr><th>Order ID</th><th>Order Status</th><th>SKU ID</th><th>Product Name</th><th>Quantity</th><th>SKU Unit Original Price</th></tr>
+              <tr class="filter-row">
+                <th><input class="column-filter" data-filter="0" type="search" placeholder="Search Order ID" aria-label="Filter Order ID"></th>
+                <th><input class="column-filter" data-filter="1" type="search" placeholder="Search Status" aria-label="Filter Order Status"></th>
+                <th><input class="column-filter" data-filter="2" type="search" placeholder="Search SKU ID" aria-label="Filter SKU ID"></th>
+                <th><input class="column-filter" data-filter="3" type="search" placeholder="Search Product" aria-label="Filter Product Name"></th>
+                <th><input class="column-filter" data-filter="4" type="search" placeholder="Search Quantity" aria-label="Filter Quantity"></th>
+                <th><input class="column-filter" data-filter="5" type="search" placeholder="Search Price" aria-label="Filter SKU Unit Original Price"></th>
+              </tr>
+            </thead>
             <tbody id="without-settled-table-body"></tbody>
           </table>
         </div>
@@ -346,10 +360,22 @@
       return rows;
     }
 
+    let allExtractedRows = [];
+
     function renderExtractedRows(data) {
+      allExtractedRows = data;
+      applyColumnFilters();
+    }
+
+    function applyColumnFilters() {
       const body = document.getElementById("without-settled-table-body");
       body.replaceChildren();
-      data.forEach(row => {
+      const filters = Array.from(document.querySelectorAll(".column-filter")).map(input => input.value.trim().toLowerCase());
+      const filtered = allExtractedRows.filter(row => {
+        const values = [row.orderId, row.orderStatus, row.skuId, row.productName, row.quantity, row.skuPrice];
+        return values.every((value, index) => String(value ?? "").toLowerCase().includes(filters[index]));
+      });
+      filtered.forEach(row => {
         const tr = document.createElement("tr");
         const values = [row.orderId, row.orderStatus, row.skuId, row.productName, row.quantity, row.skuPrice];
         values.forEach((value, index) => {
@@ -391,7 +417,7 @@
         });
         body.appendChild(tr);
       });
-      document.getElementById("without-settled-count").textContent = data.length + " orders";
+      document.getElementById("without-settled-count").textContent = filtered.length + " of " + allExtractedRows.length + " orders";
       document.getElementById("without-settled-results").hidden = false;
     }
 
@@ -416,6 +442,8 @@
         status.textContent = error.message || "Could not read this file.";
       }
     }
+
+    document.querySelectorAll(".column-filter").forEach(input => input.addEventListener("input", applyColumnFilters));
 
     document.getElementById("without-settled-file").addEventListener("change", event => {
       const file = event.target.files && event.target.files[0];

@@ -565,30 +565,33 @@
         "0","0","0"
       ]);
       const esc = value => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-      const cardCells = cards.map(card =>
-        '<td width="25%" height="34" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:11pt;font-weight:bold;text-align:center;vertical-align:bottom;padding:12px 8px 5px;border:2px solid #ffffff;">'+esc(card.label)+'</td>'
-      );
-      const valueCells = cards.map(card =>
-        '<td width="25%" height="62" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:19pt;font-weight:bold;text-align:center;vertical-align:top;padding:5px 8px 14px;border:2px solid #ffffff;">'+esc(card.value)+'</td>'
-      );
-      while (cardCells.length < 8) {
-        cardCells.push('<td width="25%" style="background:#eef2f7;border:2px solid #ffffff;">&nbsp;</td>');
-        valueCells.push('<td width="25%" style="background:#eef2f7;border:2px solid #ffffff;">&nbsp;</td>');
-      }
-      const cardRows = '<tr>'+cardCells.slice(0,4).join("")+'</tr><tr>'+valueCells.slice(0,4).join("")+'</tr><tr>'+cardCells.slice(4,8).join("")+'</tr><tr>'+valueCells.slice(4,8).join("")+'</tr>';
+      const blankCell = '<td style="border:0;background:#ffffff;">&nbsp;</td>';
+      const spacerRow = (columns,height) => '<tr><td colspan="'+columns+'" height="'+height+'" style="height:'+height+'px;border:0;background:#ffffff;font-size:1px;line-height:'+height+'px;">&nbsp;</td></tr>';
+      const cardLabelCell = card => '<td width="21%" height="34" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:11pt;font-weight:bold;text-align:center;vertical-align:bottom;padding:12px 8px 5px;border:5px solid #ffffff;">'+esc(card.label)+'</td>';
+      const cardValueCell = card => '<td width="21%" height="62" style="background:'+card.color+';color:#ffffff;font-family:Arial,sans-serif;font-size:19pt;font-weight:bold;text-align:center;vertical-align:top;padding:5px 8px 14px;border:5px solid #ffffff;">'+esc(card.value)+'</td>';
+      const leftOffset = blankCell + blankCell;
+      const cardRows = spacerRow(6,22) +
+        '<tr>'+leftOffset+cards.slice(0,4).map(cardLabelCell).join("")+'</tr>' +
+        '<tr>'+leftOffset+cards.slice(0,4).map(cardValueCell).join("")+'</tr>' +
+        '<tr>'+leftOffset+cards.slice(4).map(cardLabelCell).join("")+blankCell+'</tr>' +
+        '<tr>'+leftOffset+cards.slice(4).map(cardValueCell).join("")+blankCell+'</tr>' +
+        spacerRow(6,26) + spacerRow(6,18);
       const dailyCost = "RM " + (Number(document.getElementById("ads-daily-cost")?.value) || 0).toFixed(2);
       const adsDays = document.getElementById("ads-days")?.value || "0";
       const tableHeader = headers.map(h=>'<th style="background:#172b4d;color:#ffffff;font-weight:bold;border:1px solid #aab4c4;padding:10px;text-align:center;">'+esc(h)+'</th>').join("");
       const tableBody = records.map((row,index)=>'<tr>'+row.map(value=>'<td style="background:'+(index%2===0?'#ffffff':'#f1f5f9')+';color:#263445;border:1px solid #cbd5e1;padding:8px;mso-number-format:\\@;">'+esc(value)+'</td>').join("")+'</tr>').join("");
       const html = '<html><head><meta charset="UTF-8"></head><body>'+
-        '<h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:0 0 12px;">TikTok Shop Performance Summary</h2>'+
-        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;margin-bottom:14px;">'+cardRows+'</table>'+
-        '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;margin-bottom:22px;"><tr>'+
+        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed;font-family:Arial,sans-serif;">'+
+        '<tr><td colspan="6" height="20" style="height:20px;border:0;background:#ffffff;">&nbsp;</td></tr>'+
+        '<tr><td colspan="6" style="border:0;background:#ffffff;padding:0 0 8px 0;"><h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:0 0 4px 0;">TikTok Shop Performance Summary</h2></td></tr>'+
+        cardRows+'</table>'+
+        '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;margin:0 0 0 0;"><tr>'+
         '<td style="background:#e8eef9;color:#263445;font-weight:bold;border:1px solid #cbd5e1;padding:9px 12px;">Per Day Ads Cost</td>'+
         '<td style="background:#ffffff;color:#172033;border:1px solid #cbd5e1;padding:9px 16px;">'+esc(dailyCost)+'</td>'+
         '<td style="background:#e8eef9;color:#263445;font-weight:bold;border:1px solid #cbd5e1;padding:9px 12px;">Ads Days</td>'+
         '<td style="background:#ffffff;color:#172033;border:1px solid #cbd5e1;padding:9px 16px;">'+esc(adsDays)+'</td></tr></table>'+
-        '<h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:18px 0 10px;">Complete Live Record Data</h2>'+
+        '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr><td height="30" style="height:30px;border:0;background:#ffffff;">&nbsp;</td></tr></table>'+
+        '<h2 style="font-family:Arial,sans-serif;color:#172b4d;margin:0 0 14px 0;padding-top:4px;">Complete Live Record Data</h2>'+
         '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:9pt;"><thead><tr>'+tableHeader+'</tr></thead><tbody>'+tableBody+'</tbody></table>'+
         '</body></html>';
       const blob = new Blob(['\\ufeff',html],{type:"application/vnd.ms-excel;charset=utf-8;"});

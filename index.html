@@ -555,9 +555,9 @@
 
       const headers = ["Order Created Date","Order/Adjustment ID","Product ID","Product Name","Quantity","Subtotal before discounts","Total Fees","Products Revenue","Purchased Price","Profit","Loss"];
       const cards = [
-        {label:"Total Orders",color:"2563EB",value:document.getElementById("total-orders")?.textContent || "0"},
-        {label:"Total Order Amount",color:"0F9D8A",value:document.getElementById("total-order-amount")?.textContent || "RM 0.00"},
-        {label:"Total Commission",color:"EA7B24",value:document.getElementById("total-commission")?.textContent || "RM 0.00"},
+        {label:"Total Orders",color:"2563EB",formula:true},
+        {label:"Total Order Amount",color:"0F9D8A",formula:true},
+        {label:"Total Commission",color:"EA7B24",formula:true},
         {label:"Total Profit",color:"16865D",formula:true},
         {label:"Total Loss",color:"D9485F",formula:true},
         {label:"Ads Budget",color:"4657BD",formula:true},
@@ -609,11 +609,15 @@
           setCell(labelAddress,card.label,cardStyle(card.color));
           let cardFormula = null;
           if (card.formula) {
-            const lastRow = Math.max(13, 12 + allSettledRows.length);
-            if (card.label === "Total Profit") cardFormula = `SUM(J13:J${lastRow})`;
-            else if (card.label === "Total Loss") cardFormula = `SUM(K13:K${lastRow})`;
+            const firstDataRow = 14;
+            const preparedLastRow = Math.max(5013, 13 + allSettledRows.length);
+            if (card.label === "Total Orders") cardFormula = `COUNTA(UNIQUE(FILTER(B${firstDataRow}:B${preparedLastRow},B${firstDataRow}:B${preparedLastRow}<>"")))`;
+            else if (card.label === "Total Order Amount") cardFormula = `SUM(F${firstDataRow}:F${preparedLastRow})`;
+            else if (card.label === "Total Commission") cardFormula = `SUM(G${firstDataRow}:G${preparedLastRow})`;
+            else if (card.label === "Total Profit") cardFormula = `SUM(J${firstDataRow}:J${preparedLastRow})`;
+            else if (card.label === "Total Loss") cardFormula = `SUM(K${firstDataRow}:K${preparedLastRow})`;
             else if (card.label === "Ads Budget") cardFormula = "C9*E9";
-            else if (card.label === "Total Revenue") cardFormula = `SUM(H13:H${lastRow})-SUM(K13:K${lastRow})-E7`;
+            else if (card.label === "Total Revenue") cardFormula = `SUM(H${firstDataRow}:H${preparedLastRow})-SUM(K${firstDataRow}:K${preparedLastRow})-(C9*E9)`;
           }
           setCell(valueAddress,card.value || "",cardValueStyle(card.color),cardFormula);
           ws["!merges"].push({s:{r:group.label,c:startCol},e:{r:group.label,c:endCol}},{s:{r:group.value,c:startCol},e:{r:group.value,c:endCol}});
@@ -637,24 +641,32 @@
       const headerRow = 11; // Excel row 12
       headers.forEach((header,col) => setCell(XLSX.utils.encode_cell({r:headerRow,c:col}),header,headerStyle));
       const firstDataExcelRow = headerRow + 2; // row 13; leave one blank row after header
-      allSettledRows.forEach((row,index) => {
+      // Prepare 5,000 editable detail rows so newly entered orders and prices
+      // are included in the product revenue, profit, loss and summary formulas.
+      const preparedRows = Math.max(5000, allSettledRows.length);
+      for (let index = 0; index < preparedRows; index++) {
+        const row = allSettledRows[index] || {};
         const r = firstDataExcelRow - 1 + index;
         const excelRow = r + 1;
-        const productsRevenue = parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees));
+        const hasSourceRow = index < allSettledRows.length;
         const values = [
           row.createdTime ?? "", row.adjustmentId ?? "", row.productId ?? "", row.productName ?? "",
-          row.quantity ?? "", parseMoney(row.subtotal), Math.abs(parseMoney(row.totalFees)), productsRevenue, ""
+          hasSourceRow ? (row.quantity ?? "") : "",
+          hasSourceRow ? parseMoney(row.subtotal) : "",
+          hasSourceRow ? Math.abs(parseMoney(row.totalFees)) : "",
+          ""
         ];
         values.forEach((value,col) => {
-          const style = col === 8 ? priceInputStyle : (col >= 5 && col <= 7 ? moneyStyle : bodyStyle);
+          const style = col === 5 || col === 6 || col === 7 ? moneyStyle : (col === 8 ? priceInputStyle : bodyStyle);
           setCell(XLSX.utils.encode_cell({r,c:col}),value,style);
         });
-        setCell(XLSX.utils.encode_cell({r,c:9}),"",profitStyle,`IF(I${excelRow}="","",IF(H${excelRow}-I${excelRow}>0,H${excelRow}-I${excelRow},0))`);
-        setCell(XLSX.utils.encode_cell({r,c:10}),"",lossStyle,`IF(I${excelRow}="","",IF(I${excelRow}-H${excelRow}>0,I${excelRow}-H${excelRow},0))`);
-      });
+        setCell(XLSX.utils.encode_cell({r,c:7}),"",moneyStyle,`IF(OR(F${excelRow}="",G${excelRow}=""),"",F${excelRow}-ABS(G${excelRow}))`);
+        setCell(XLSX.utils.encode_cell({r,c:9}),"",profitStyle,`IF(OR(H${excelRow}="",I${excelRow}=""),"",MAX(H${excelRow}-I${excelRow},0))`);
+        setCell(XLSX.utils.encode_cell({r,c:10}),"",lossStyle,`IF(OR(H${excelRow}="",I${excelRow}=""),"",MAX(I${excelRow}-H${excelRow},0))`);
+      }
 
-      // Formula cards recalculate whenever Purchased Price cells are entered or edited.
-      const lastDataExcelRow = Math.max(firstDataExcelRow, firstDataExcelRow + allSettledRows.length - 1);
+      // Cards cover all prepared rows, including new records entered after download.
+      const lastDataExcelRow = firstDataExcelRow + preparedRows - 1;
       const profitCard = ws["K4"];
       const lossCard = ws["B7"];
       if (profitCard) profitCard.f = `SUM(J${firstDataExcelRow}:J${lastDataExcelRow})`;

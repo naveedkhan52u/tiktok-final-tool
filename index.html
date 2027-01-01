@@ -652,7 +652,7 @@
         const excelRow = r + 1;
         const hasSourceRow = index < allSettledRows.length;
         const values = [
-          row.createdTime ?? "", row.adjustmentId ?? "", row.productId ?? "", row.productName ?? "",
+          row.createdTime ?? "", String(row.adjustmentId ?? ""), row.productId ?? "", row.productName ?? "",
           hasSourceRow ? (row.quantity ?? "") : "",
           hasSourceRow ? parseMoney(row.subtotal) : "",
           hasSourceRow ? Math.abs(parseMoney(row.totalFees)) : "",
@@ -707,10 +707,12 @@
       lookup["!ref"] = `A1:C${lookupLastRow}`;
       lookup["!cols"] = [{wch:24},{wch:24},{wch:24}];
       XLSX.utils.book_append_sheet(wb,lookup,"Order Status Lookup");
-      wb.Workbook = wb.Workbook || {};
-      wb.Workbook.Sheets = [{name:"Master Report",Hidden:0},{name:"Order Status Lookup",Hidden:1}];
       XLSX.utils.book_append_sheet(wb,ws,"Master Report");
-      wb.Workbook = {CalcPr:{calcMode:"auto",fullCalcOnLoad:true,forceFullCalc:true}};
+      // Sheet metadata order must match workbook tab order: lookup first, master second.
+      wb.Workbook = {
+        Sheets:[{name:"Order Status Lookup",Hidden:1},{name:"Master Report",Hidden:0}],
+        CalcPr:{calcMode:"auto",fullCalcOnLoad:true,forceFullCalc:true}
+      };
       XLSX.writeFile(wb,"Complete-Live-Record-Data-and-Summary.xlsx",{cellStyles:true});
     }
 
@@ -852,7 +854,9 @@
         productId: getProductIdsForOrder(row.adjustmentId),
         productName: getProductNamesForOrder(row.adjustmentId),
         quantity: getQuantitiesForOrder(row.adjustmentId),
-        createdTime: getCreatedTimeForOrder(row.adjustmentId)
+        createdTime: getCreatedTimeForOrder(row.adjustmentId),
+        status: getOrderSubstatusForOrder(row.adjustmentId),
+        amountRefund: getRefundAmountForOrder(row.adjustmentId)
       }));
       applySettledFilters();
     }

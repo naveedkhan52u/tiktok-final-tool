@@ -588,6 +588,7 @@
         border:{top:{style:"medium",color:{rgb:"FFFFFF"}},bottom:{style:"medium",color:{rgb:"FFFFFF"}},left:{style:"medium",color:{rgb:"FFFFFF"}},right:{style:"medium",color:{rgb:"FFFFFF"}}}
       });
       const titleStyle = {font:{name:"Arial",bold:true,color:{rgb:"172B4D"},sz:16},alignment:{vertical:"center"}};
+      const reportBannerStyle = {fill:{patternType:"solid",fgColor:{rgb:"000000"}},font:{name:"Arial",bold:true,color:{rgb:"FFFFFF"},sz:15},alignment:{horizontal:"center",vertical:"center"}};
       const labelStyle = {fill:{patternType:"solid",fgColor:{rgb:"E8EEF9"}},font:{name:"Arial",bold:true,color:{rgb:"263445"}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:"CBD5E1"}},bottom:{style:"thin",color:{rgb:"CBD5E1"}},left:{style:"thin",color:{rgb:"CBD5E1"}},right:{style:"thin",color:{rgb:"CBD5E1"}}}};
       const valueStyle = {font:{name:"Arial",color:{rgb:"172033"}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:"CBD5E1"}},bottom:{style:"thin",color:{rgb:"CBD5E1"}},left:{style:"thin",color:{rgb:"CBD5E1"}},right:{style:"thin",color:{rgb:"CBD5E1"}}}};
       const headerStyle = {fill:{patternType:"solid",fgColor:{rgb:"172B4D"}},font:{name:"Arial",bold:true,color:{rgb:"FFFFFF"},sz:10},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:{top:{style:"thin",color:{rgb:"AAB4C4"}},bottom:{style:"thin",color:{rgb:"AAB4C4"}},left:{style:"thin",color:{rgb:"AAB4C4"}},right:{style:"thin",color:{rgb:"AAB4C4"}}}};
@@ -597,9 +598,10 @@
       const profitStyle = {...moneyStyle,font:{name:"Arial",bold:true,color:{rgb:"16865D"},sz:10}};
       const lossStyle = {...moneyStyle,font:{name:"Arial",bold:true,color:{rgb:"D9485F"},sz:10}};
 
-      // Compact dashboard: one blank column on the left and one blank row above.
+      // Report banner above the dashboard cards.
+      setCell("B1","TIKTOK SHOP | MONTHLY (01-12-2026) SETTLEMENT REPORT",reportBannerStyle);
       setCell("B2","TikTok Shop Performance Summary",titleStyle);
-      ws["!merges"] = [{s:{r:1,c:1},e:{r:1,c:11}}];
+      ws["!merges"] = [{s:{r:0,c:1},e:{r:0,c:12}},{s:{r:1,c:1},e:{r:1,c:11}}];
       const cardStartCols = [1,4,7,10];
       const cardRows = [{label:2,value:3,items:cards.slice(0,4)},{label:5,value:6,items:cards.slice(4)}];
       cardRows.forEach(group => {
@@ -621,13 +623,16 @@
             else if (card.label === "Ads Budget") cardFormula = "C9*E9";
             else if (card.label === "Total Revenue") cardFormula = `SUM(H${firstDataRow}:H${preparedLastRow})-SUM(K${firstDataRow}:K${preparedLastRow})-(C9*E9)`;
           }
-          setCell(valueAddress,card.value || "",cardValueStyle(card.color),cardFormula);
+          const valueStyleForCard = card.label === "Total Orders"
+            ? {...cardValueStyle(card.color),numFmt:"0"}
+            : cardValueStyle(card.color);
+          setCell(valueAddress,card.value || "",valueStyleForCard,cardFormula);
           ws["!merges"].push({s:{r:group.label,c:startCol},e:{r:group.label,c:endCol}},{s:{r:group.value,c:startCol},e:{r:group.value,c:endCol}});
           for (let c=startCol;c<=endCol;c++) {
             const labelCell = ws[XLSX.utils.encode_cell({r:group.label,c})];
             const valueCell = ws[XLSX.utils.encode_cell({r:group.value,c})];
             if (labelCell) labelCell.s = cardStyle(card.color);
-            if (valueCell) valueCell.s = cardValueStyle(card.color);
+            if (valueCell) valueCell.s = valueStyleForCard;
           }
         });
       });
@@ -684,7 +689,7 @@
       ws["!cols"] = [
         {wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:20},{wch:18}
       ];
-      ws["!rows"] = [{hpt:12},{hpt:20},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:8},{hpt:10},{hpt:32}];
+      ws["!rows"] = [{hpt:28},{hpt:20},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:8},{hpt:10},{hpt:32}];
       allSettledRows.forEach((_,index) => { ws["!rows"][firstDataExcelRow - 1 + index] = {hpt:22}; });
       ws["!autofilter"] = {ref:`A${headerRow+1}:M${lastDataExcelRow}`};
       ws["!freeze"] = {xSplit:0,ySplit:headerRow+1,topLeftCell:`A${headerRow+2}`,activePane:"bottomLeft",state:"frozen"};

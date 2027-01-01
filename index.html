@@ -364,7 +364,7 @@
         </div>
         <div class="table-wrap master-table-wrap">
           <table class="data-table">
-            <thead><tr><th>Order Created Date</th><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th><th>Products Revenue</th><th>Purchased Price</th><th>Profit</th><th>Loss</th></tr></thead>
+            <thead><tr><th>Order Created Date</th><th>Order/Adjustment ID</th><th>Product ID</th><th>Product Name</th><th>Quantity</th><th>Subtotal before discounts</th><th>Total Fees</th><th>Products Revenue</th><th>Purchased Price</th><th>Profit</th><th>Loss</th><th>Status</th><th>Amount Refund</th></tr></thead>
             <tbody id="complete-live-record-body"></tbody>
           </table>
         </div>
@@ -391,7 +391,9 @@
       { key: "productName", label: "Product Name", aliases: ["product name", "productname", "product"] },
       { key: "quantity", label: "Quantity", aliases: ["quantity", "qty"] },
       { key: "skuPrice", label: "SKU Unit Original Price", aliases: ["sku unit original price", "sku unit original price (rm)", "sku unit original price(rm)", "unit original price"] },
-      { key: "createdTime", label: "Created Time", aliases: ["created time", "createdtime", "order created date", "created date"] }
+      { key: "createdTime", label: "Created Time", aliases: ["created time", "createdtime", "order created date", "created date"] },
+      { key: "orderSubstatus", label: "Order Substatus", aliases: ["order substatus", "order sub status", "order sub-status"], optional: true },
+      { key: "orderRefundAmount", label: "Order Refund Amount", aliases: ["order refund amount", "order refund amount (rm)", "refund amount"], optional: true }
     ];
 
     const settledColumns = [
@@ -422,11 +424,11 @@
       const headers = (rows[headerIndex] || []).map(normalizeHeader);
       const indexes = {};
       columns.forEach(col => { indexes[col.key] = headers.findIndex(header => col.aliases.includes(header)); });
-      const missing = columns.filter(col => indexes[col.key] < 0);
+      const missing = columns.filter(col => indexes[col.key] < 0 && !col.optional);
       if (missing.length) throw new Error("Missing columns: " + missing.map(col => col.label).join(", "));
       return rows.slice(headerIndex + 1)
         .filter(row => row && row.some(cell => String(cell ?? "").trim() !== ""))
-        .map(row => Object.fromEntries(columns.map(col => [col.key, row[indexes[col.key]] ?? ""])));
+        .map(row => Object.fromEntries(columns.map(col => [col.key, indexes[col.key] < 0 ? "" : (row[indexes[col.key]] ?? "")])));
     }
 
     function mapRows(rows) {
@@ -553,7 +555,7 @@
         return;
       }
 
-      const headers = ["Order Created Date","Order/Adjustment ID","Product ID","Product Name","Quantity","Subtotal before discounts","Total Fees","Products Revenue","Purchased Price","Profit","Loss"];
+      const headers = ["Order Created Date","Order/Adjustment ID","Product ID","Product Name","Quantity","Subtotal before discounts","Total Fees","Products Revenue","Purchased Price","Profit","Loss","Status","Amount Refund"];
       const cards = [
         {label:"Total Orders",color:"2563EB",formula:true},
         {label:"Total Order Amount",color:"0F9D8A",formula:true},
@@ -654,7 +656,12 @@
           hasSourceRow ? (row.quantity ?? "") : "",
           hasSourceRow ? parseMoney(row.subtotal) : "",
           hasSourceRow ? Math.abs(parseMoney(row.totalFees)) : "",
-          ""
+          "",
+          "",
+          "",
+          "",
+          hasSourceRow ? (row.status ?? getOrderSubstatusForOrder(row.adjustmentId)) : "",
+          hasSourceRow ? (row.amountRefund ?? getRefundAmountForOrder(row.adjustmentId)) : 0
         ];
         values.forEach((value,col) => {
           const style = col === 5 || col === 6 || col === 7 ? moneyStyle : (col === 8 ? priceInputStyle : bodyStyle);
@@ -663,6 +670,8 @@
         setCell(XLSX.utils.encode_cell({r,c:7}),"",moneyStyle,`IF(OR(F${excelRow}="",G${excelRow}=""),"",F${excelRow}-ABS(G${excelRow}))`);
         setCell(XLSX.utils.encode_cell({r,c:9}),"",profitStyle,`IF(OR(H${excelRow}="",I${excelRow}=""),"",MAX(H${excelRow}-I${excelRow},0))`);
         setCell(XLSX.utils.encode_cell({r,c:10}),"",lossStyle,`IF(OR(H${excelRow}="",I${excelRow}=""),"",MAX(I${excelRow}-H${excelRow},0))`);
+        setCell(XLSX.utils.encode_cell({r,c:11}),"",bodyStyle,`IFERROR(INDEX('Order Status Lookup'!$B$2:$B${Math.max(2,allExtractedRows.length+1)},MATCH(B${excelRow},'Order Status Lookup'!$A$2:$A${Math.max(2,allExtractedRows.length+1)},0)),"")`);
+        setCell(XLSX.utils.encode_cell({r,c:12}),0,moneyStyle,`IF(ISNUMBER(SEARCH("cancel",L${excelRow})),IFERROR(INDEX('Order Status Lookup'!$C$2:$C${Math.max(2,allExtractedRows.length+1)},MATCH(B${excelRow},'Order Status Lookup'!$A$2:$A${Math.max(2,allExtractedRows.length+1)},0)),0),0)`);
       }
 
       // Cards cover all prepared rows, including new records entered after download.
@@ -673,13 +682,33 @@
       if (lossCard) lossCard.f = `SUM(K${firstDataExcelRow}:K${lastDataExcelRow})`;
 
       ws["!cols"] = [
-        {wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18}
+        {wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:3},{wch:18},{wch:18},{wch:20},{wch:18}
       ];
       ws["!rows"] = [{hpt:12},{hpt:20},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:30},{hpt:8},{hpt:22},{hpt:8},{hpt:10},{hpt:32}];
       allSettledRows.forEach((_,index) => { ws["!rows"][firstDataExcelRow - 1 + index] = {hpt:22}; });
-      ws["!autofilter"] = {ref:`A${headerRow+1}:K${lastDataExcelRow}`};
+      ws["!autofilter"] = {ref:`A${headerRow+1}:M${lastDataExcelRow}`};
       ws["!freeze"] = {xSplit:0,ySplit:headerRow+1,topLeftCell:`A${headerRow+2}`,activePane:"bottomLeft",state:"frozen"};
-      ws["!ref"] = `A1:L${lastDataExcelRow}`;
+      ws["!ref"] = `A1:M${lastDataExcelRow}`;
+
+      // Keep the uploaded Table 1 order details in a hidden lookup sheet.
+      // Master rows use formulas so Status and Amount Refund remain linked to the source data.
+      const lookup = {};
+      const lookupHeaderStyle = headerStyle;
+      ["Order ID","Order Substatus","Order Refund Amount"].forEach((label,col) => {
+        lookup[XLSX.utils.encode_cell({r:0,c:col})] = {t:"s",v:label,s:lookupHeaderStyle};
+      });
+      allExtractedRows.forEach((source,index) => {
+        const rowNo = index + 2;
+        lookup[`A${rowNo}`] = {t:"s",v:String(source.orderId ?? "")};
+        lookup[`B${rowNo}`] = {t:"s",v:String(source.orderSubstatus ?? "")};
+        lookup[`C${rowNo}`] = {t:"n",v:parseMoney(source.orderRefundAmount)};
+      });
+      const lookupLastRow = Math.max(2,allExtractedRows.length+1);
+      lookup["!ref"] = `A1:C${lookupLastRow}`;
+      lookup["!cols"] = [{wch:24},{wch:24},{wch:24}];
+      XLSX.utils.book_append_sheet(wb,lookup,"Order Status Lookup");
+      wb.Workbook = wb.Workbook || {};
+      wb.Workbook.Sheets = [{name:"Master Report",Hidden:0},{name:"Order Status Lookup",Hidden:1}];
       XLSX.utils.book_append_sheet(wb,ws,"Master Report");
       wb.Workbook = {CalcPr:{calcMode:"auto",fullCalcOnLoad:true,forceFullCalc:true}};
       XLSX.writeFile(wb,"Complete-Live-Record-Data-and-Summary.xlsx",{cellStyles:true});
@@ -790,6 +819,19 @@
       return ids.length ? ids.join(" | ") : "Product ID not found";
     }
 
+    function getOrderSubstatusForOrder(orderId) {
+      const match = getMatchedOrderRows(orderId).find(row => String(row.orderSubstatus ?? "").trim());
+      return match ? String(match.orderSubstatus).trim() : "";
+    }
+
+    function getRefundAmountForOrder(orderId) {
+      const matchedRows = getMatchedOrderRows(orderId);
+      const cancelled = matchedRows.some(row => /cancel/i.test(String(row.orderSubstatus || row.orderStatus || "")));
+      if (!cancelled) return 0;
+      const refundRow = matchedRows.find(row => String(row.orderRefundAmount ?? "").trim() !== "");
+      return refundRow ? parseMoney(refundRow.orderRefundAmount) : 0;
+    }
+
     function refreshSettledProductNames() {
       if (!allSettledRows.length) return;
       allSettledRows = allSettledRows.map(row => ({
@@ -797,7 +839,9 @@
         productId: getProductIdsForOrder(row.adjustmentId),
         productName: getProductNamesForOrder(row.adjustmentId),
         quantity: getQuantitiesForOrder(row.adjustmentId),
-        createdTime: getCreatedTimeForOrder(row.adjustmentId)
+        createdTime: getCreatedTimeForOrder(row.adjustmentId),
+        status: getOrderSubstatusForOrder(row.adjustmentId),
+        amountRefund: getRefundAmountForOrder(row.adjustmentId)
       }));
       applySettledFilters();
     }
@@ -836,8 +880,8 @@
       filteredRows.forEach(row => {
         const tr = document.createElement("tr");
         const productsRevenue = parseMoney(row.subtotal) - Math.abs(parseMoney(row.totalFees));
-        const values = [row.createdTime, row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees, "RM " + productsRevenue.toFixed(2), "0", "0", "0"];
-        const labels = ["Order Created Date", "Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees", "Products Revenue", "Purchased Price", "Profit", "Loss"];
+        const values = [row.createdTime, row.adjustmentId, row.productId, row.productName, row.quantity, row.subtotal, row.totalFees, "RM " + productsRevenue.toFixed(2), "0", "0", "0", row.status ?? getOrderSubstatusForOrder(row.adjustmentId), "RM " + Number(row.amountRefund ?? getRefundAmountForOrder(row.adjustmentId)).toFixed(2)];
+        const labels = ["Order Created Date", "Order/Adjustment ID", "Product ID", "Product Name", "Quantity", "Subtotal before discounts", "Total Fees", "Products Revenue", "Purchased Price", "Profit", "Loss", "Status", "Amount Refund"];
         values.forEach((value, index) => {
           const fullText = value == null ? "" : String(value);
           const td = document.createElement("td");
